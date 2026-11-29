@@ -19,6 +19,7 @@
     <string name="alarm_finished">All its days are done, so the alarm was deleted</string>
     <string name="repeat_on">Repeat on</string>
     <string name="skip_once">Skip once</string>
+    <string name="dismiss_snooze">Dismiss</string>
     <string name="skipping">Skipping %1$s ✕</string>
     <string name="once">Once</string>
     <string name="every_day">Every day</string>

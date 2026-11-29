@@ -13,8 +13,8 @@ android {
         applicationId = "app.chronoa"
         minSdk = 21 // Android 5.0, covers practically every phone in use
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
 
     // The release key lives outside the project (../chronoa-signing), so it's never shared

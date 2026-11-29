@@ -149,6 +149,7 @@ class MainActivity : Activity() {
     override fun onPause() {
         stopwatch.pause()
         handler.removeCallbacks(tick)
+        window.decorView.removeCallbacks(snoozeOver)
         super.onPause()
     }
 
@@ -183,7 +184,13 @@ class MainActivity : Activity() {
     private fun refreshAlarms() {
         adapter.items = Store.alarms(this)
         adapter.notifyDataSetChanged()
+        // When a snooze comes due, its row goes back from Dismiss to Skip once.
+        window.decorView.removeCallbacks(snoozeOver)
+        val left = Store.snoozeAt(this) - System.currentTimeMillis()
+        if (left > 0) window.decorView.postDelayed(snoozeOver, left + 500)
     }
+
+    private val snoozeOver = Runnable { refreshAlarms() }
 
     /**
      * Setting an alarm's time, laid out like the Timer tab: a big HH:MM display, the keypad, and
@@ -552,8 +559,22 @@ class MainActivity : Activity() {
                 pickDays(a)
             }
 
+            // While this alarm is snoozed the button dismisses the snooze; once that's gone it's
+            // back to Skip once.
+            val now = System.currentTimeMillis()
+            if (Store.snoozeAt(this@MainActivity) > now && Store.snoozeAlarmId(this@MainActivity) == a.id) {
+                skip.visibility = View.VISIBLE
+                skip.text = getString(R.string.dismiss_snooze)
+                skip.setOnClickListener {
+                    Upcoming.skip(this@MainActivity, 0)
+                    refreshAlarms()
+                }
+                bindSwitch(enabled, a)
+                return v
+            }
+
             // Skip once: only for a repeating alarm that's on. Tapping again undoes it.
-            val skipping = a.skip > System.currentTimeMillis()
+            val skipping = a.skip > now
             skip.visibility = if (a.enabled && a.repeats) View.VISIBLE else View.GONE
             skip.text = if (skipping) getString(R.string.skipping, dayName(a.skip)) else getString(R.string.skip_once)
             skip.setOnClickListener {
@@ -575,11 +596,15 @@ class MainActivity : Activity() {
                 }
             }
 
-            // Clear listeners before setting state so recycled rows don't fire for the wrong alarm.
+            bindSwitch(enabled, a)
+            return v
+        }
+
+        // Clear listeners before setting state so recycled rows don't fire for the wrong alarm.
+        private fun bindSwitch(enabled: Switch, a: Alarm) {
             enabled.setOnCheckedChangeListener(null)
             enabled.isChecked = a.enabled
             enabled.setOnCheckedChangeListener { _, checked -> save(a.copy(enabled = checked)) }
-            return v
         }
     }
 
