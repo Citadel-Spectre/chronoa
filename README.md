@@ -8,8 +8,10 @@ no accounts, no tracking.
 
 ## Features
 
-- **Alarms:** repeat on chosen weekdays (or once), optional label, own sound per alarm, skip
-  once, and a 5 or 10 minute countdown before each alarm in the status bar and widget.
+- **Alarms:** pick the days by tapping their letters, then ∞ to repeat every week, ▶✕ to
+  delete the alarm once it's done, or neither to have it turn itself off. Optional name, own
+  sound per alarm, a round light-up on/off button, and a 5 or 10 minute countdown before each
+  alarm in the status bar and widget, where the next ring can also be skipped.
 - **Ringing:** a full-screen green Dismiss / red Snooze screen that takes over the phone, also
   over the lock screen. Optional gentle wake-up (volume rises over 30 s), hold to dismiss,
   a wake-up check (solve a sum to dismiss), a snooze limit, and a maximum ring time.
@@ -17,9 +19,11 @@ no accounts, no tracking.
   bar. When it's done you can type a new one straight from the ring screen.
 - **Stopwatch** with laps.
 - **Widgets:** a one-cell widget, and a wide one with a big clock. Both show the time and a
-  countdown to the next timer or alarm.
+  countdown to the next timer or alarm, with the alarm's name.
 - **Themes:** eight glow colors for the app, and separately for the widgets, with adjustable
   widget background opacity.
+- **Languages:** English and Swedish (Svenska), following the phone or picked in settings.
+
 ![Color themes](screenshots/themes.png)
 
 ![Widgets](screenshots/widgets.png)
@@ -57,6 +61,7 @@ which is kept outside this repository. Without it, builds fall back to the debug
 | `RingActivity.kt`, `RingScreen.kt`, `RingView.kt`, `OverlayRing.kt` | The ring screen |
 | `Timer.kt`, `Upcoming.kt` | Timer and alarm countdown notifications |
 | `TimerWidget.kt` | The one-cell and wide home-screen widgets |
+| `Lang.kt` | The app language picked in settings (English or Swedish) |
 | `Theme.kt`, `Glow.kt`, `Controls.kt`, `Dome.kt`, `Keypad.kt` | The look: colors, glow, domed buttons, keypad |
 | `BootReceiver.kt` | Re-arms everything after a reboot, an update, or a clock or time zone change |
 

@@ -24,7 +24,7 @@ object OverlayRing {
         if (window != null) return true
         val app = c.applicationContext
         val wm = app.getSystemService(WindowManager::class.java)
-        val s = RingScreen(app, kind, rangAt, Store.ringLabel(app)) { hide(app) }
+        val s = RingScreen(Lang.wrap(app), kind, rangAt, Store.ringLabel(app)) { hide(app) }
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,

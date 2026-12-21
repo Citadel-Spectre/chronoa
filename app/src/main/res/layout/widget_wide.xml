@@ -161,6 +161,8 @@
 
         <TextClock
             android:id="@+id/widget_wclock_0"
+            android:paddingTop="16dp"
+            android:paddingBottom="16dp"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
@@ -195,11 +197,26 @@
             android:orientation="vertical"
             android:visibility="gone">
 
+            <TextView
+                android:id="@+id/widget_wlabel_0"
+                android:layout_width="match_parent"
+                android:layout_height="16dp"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:alpha="0.8"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:shadowColor="#FFC8D2DE"
+                android:shadowRadius="4"
+                android:textColor="#FFFFFFFF"
+                android:textSize="11sp" />
+
             <Chronometer
                 android:id="@+id/widget_wtime_0"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:layout_weight="3"
+                android:layout_weight="1"
+                android:paddingBottom="16dp"
                 android:fontFamily="sans-serif-medium"
                 android:gravity="center"
                 android:maxLines="1"
@@ -207,21 +224,11 @@
                 android:shadowRadius="10"
                 android:textColor="#FFFFFFFF"
                 android:textSize="30sp" />
-
-            <TextView
-                android:id="@+id/widget_wlabel_0"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:alpha="0.8"
-                android:fontFamily="sans-serif-medium"
-                android:maxLines="1"
-                android:shadowColor="#FFC8D2DE"
-                android:shadowRadius="4"
-                android:textColor="#FFFFFFFF"
-                android:textSize="10sp" />
         </LinearLayout>
         <TextClock
             android:id="@+id/widget_wclock_1"
+            android:paddingTop="16dp"
+            android:paddingBottom="16dp"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
@@ -256,11 +263,26 @@
             android:orientation="vertical"
             android:visibility="gone">
 
+            <TextView
+                android:id="@+id/widget_wlabel_1"
+                android:layout_width="match_parent"
+                android:layout_height="16dp"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:alpha="0.8"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:shadowColor="#FF00E5FF"
+                android:shadowRadius="4"
+                android:textColor="#FF6BF0FF"
+                android:textSize="11sp" />
+
             <Chronometer
                 android:id="@+id/widget_wtime_1"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:layout_weight="3"
+                android:layout_weight="1"
+                android:paddingBottom="16dp"
                 android:fontFamily="sans-serif-medium"
                 android:gravity="center"
                 android:maxLines="1"
@@ -268,21 +290,11 @@
                 android:shadowRadius="10"
                 android:textColor="#FF6BF0FF"
                 android:textSize="30sp" />
-
-            <TextView
-                android:id="@+id/widget_wlabel_1"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:alpha="0.8"
-                android:fontFamily="sans-serif-medium"
-                android:maxLines="1"
-                android:shadowColor="#FF00E5FF"
-                android:shadowRadius="4"
-                android:textColor="#FF6BF0FF"
-                android:textSize="10sp" />
         </LinearLayout>
         <TextClock
             android:id="@+id/widget_wclock_2"
+            android:paddingTop="16dp"
+            android:paddingBottom="16dp"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
@@ -317,11 +329,26 @@
             android:orientation="vertical"
             android:visibility="gone">
 
+            <TextView
+                android:id="@+id/widget_wlabel_2"
+                android:layout_width="match_parent"
+                android:layout_height="16dp"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:alpha="0.8"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:shadowColor="#FF0078FF"
+                android:shadowRadius="4"
+                android:textColor="#FF5AAAFF"
+                android:textSize="11sp" />
+
             <Chronometer
                 android:id="@+id/widget_wtime_2"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:layout_weight="3"
+                android:layout_weight="1"
+                android:paddingBottom="16dp"
                 android:fontFamily="sans-serif-medium"
                 android:gravity="center"
                 android:maxLines="1"
@@ -329,21 +356,11 @@
                 android:shadowRadius="10"
                 android:textColor="#FF5AAAFF"
                 android:textSize="30sp" />
-
-            <TextView
-                android:id="@+id/widget_wlabel_2"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:alpha="0.8"
-                android:fontFamily="sans-serif-medium"
-                android:maxLines="1"
-                android:shadowColor="#FF0078FF"
-                android:shadowRadius="4"
-                android:textColor="#FF5AAAFF"
-                android:textSize="10sp" />
         </LinearLayout>
         <TextClock
             android:id="@+id/widget_wclock_3"
+            android:paddingTop="16dp"
+            android:paddingBottom="16dp"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
@@ -378,11 +395,26 @@
             android:orientation="vertical"
             android:visibility="gone">
 
+            <TextView
+                android:id="@+id/widget_wlabel_3"
+                android:layout_width="match_parent"
+                android:layout_height="16dp"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:alpha="0.8"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:shadowColor="#FF9600FF"
+                android:shadowRadius="4"
+                android:textColor="#FFBE5FFF"
+                android:textSize="11sp" />
+
             <Chronometer
                 android:id="@+id/widget_wtime_3"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:layout_weight="3"
+                android:layout_weight="1"
+                android:paddingBottom="16dp"
                 android:fontFamily="sans-serif-medium"
                 android:gravity="center"
                 android:maxLines="1"
@@ -390,21 +422,11 @@
                 android:shadowRadius="10"
                 android:textColor="#FFBE5FFF"
                 android:textSize="30sp" />
-
-            <TextView
-                android:id="@+id/widget_wlabel_3"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:alpha="0.8"
-                android:fontFamily="sans-serif-medium"
-                android:maxLines="1"
-                android:shadowColor="#FF9600FF"
-                android:shadowRadius="4"
-                android:textColor="#FFBE5FFF"
-                android:textSize="10sp" />
         </LinearLayout>
         <TextClock
             android:id="@+id/widget_wclock_4"
+            android:paddingTop="16dp"
+            android:paddingBottom="16dp"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
@@ -439,11 +461,26 @@
             android:orientation="vertical"
             android:visibility="gone">
 
+            <TextView
+                android:id="@+id/widget_wlabel_4"
+                android:layout_width="match_parent"
+                android:layout_height="16dp"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:alpha="0.8"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:shadowColor="#FFCD0000"
+                android:shadowRadius="4"
+                android:textColor="#FFFF2D28"
+                android:textSize="11sp" />
+
             <Chronometer
                 android:id="@+id/widget_wtime_4"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:layout_weight="3"
+                android:layout_weight="1"
+                android:paddingBottom="16dp"
                 android:fontFamily="sans-serif-medium"
                 android:gravity="center"
                 android:maxLines="1"
@@ -451,21 +488,11 @@
                 android:shadowRadius="10"
                 android:textColor="#FFFF2D28"
                 android:textSize="30sp" />
-
-            <TextView
-                android:id="@+id/widget_wlabel_4"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:alpha="0.8"
-                android:fontFamily="sans-serif-medium"
-                android:maxLines="1"
-                android:shadowColor="#FFCD0000"
-                android:shadowRadius="4"
-                android:textColor="#FFFF2D28"
-                android:textSize="10sp" />
         </LinearLayout>
         <TextClock
             android:id="@+id/widget_wclock_5"
+            android:paddingTop="16dp"
+            android:paddingBottom="16dp"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
@@ -500,11 +527,26 @@
             android:orientation="vertical"
             android:visibility="gone">
 
+            <TextView
+                android:id="@+id/widget_wlabel_5"
+                android:layout_width="match_parent"
+                android:layout_height="16dp"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:alpha="0.8"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:shadowColor="#FFFF5000"
+                android:shadowRadius="4"
+                android:textColor="#FFFF7A28"
+                android:textSize="11sp" />
+
             <Chronometer
                 android:id="@+id/widget_wtime_5"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:layout_weight="3"
+                android:layout_weight="1"
+                android:paddingBottom="16dp"
                 android:fontFamily="sans-serif-medium"
                 android:gravity="center"
                 android:maxLines="1"
@@ -512,21 +554,11 @@
                 android:shadowRadius="10"
                 android:textColor="#FFFF7A28"
                 android:textSize="30sp" />
-
-            <TextView
-                android:id="@+id/widget_wlabel_5"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:alpha="0.8"
-                android:fontFamily="sans-serif-medium"
-                android:maxLines="1"
-                android:shadowColor="#FFFF5000"
-                android:shadowRadius="4"
-                android:textColor="#FFFF7A28"
-                android:textSize="10sp" />
         </LinearLayout>
         <TextClock
             android:id="@+id/widget_wclock_6"
+            android:paddingTop="16dp"
+            android:paddingBottom="16dp"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
@@ -561,11 +593,26 @@
             android:orientation="vertical"
             android:visibility="gone">
 
+            <TextView
+                android:id="@+id/widget_wlabel_6"
+                android:layout_width="match_parent"
+                android:layout_height="16dp"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:alpha="0.8"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:shadowColor="#FFFACD00"
+                android:shadowRadius="4"
+                android:textColor="#FFFFE228"
+                android:textSize="11sp" />
+
             <Chronometer
                 android:id="@+id/widget_wtime_6"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:layout_weight="3"
+                android:layout_weight="1"
+                android:paddingBottom="16dp"
                 android:fontFamily="sans-serif-medium"
                 android:gravity="center"
                 android:maxLines="1"
@@ -573,21 +620,11 @@
                 android:shadowRadius="10"
                 android:textColor="#FFFFE228"
                 android:textSize="30sp" />
-
-            <TextView
-                android:id="@+id/widget_wlabel_6"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:alpha="0.8"
-                android:fontFamily="sans-serif-medium"
-                android:maxLines="1"
-                android:shadowColor="#FFFACD00"
-                android:shadowRadius="4"
-                android:textColor="#FFFFE228"
-                android:textSize="10sp" />
         </LinearLayout>
         <TextClock
             android:id="@+id/widget_wclock_7"
+            android:paddingTop="16dp"
+            android:paddingBottom="16dp"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
@@ -622,11 +659,26 @@
             android:orientation="vertical"
             android:visibility="gone">
 
+            <TextView
+                android:id="@+id/widget_wlabel_7"
+                android:layout_width="match_parent"
+                android:layout_height="16dp"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:alpha="0.8"
+                android:fontFamily="sans-serif-medium"
+                android:maxLines="1"
+                android:shadowColor="#FF00C828"
+                android:shadowRadius="4"
+                android:textColor="#FF3CE864"
+                android:textSize="11sp" />
+
             <Chronometer
                 android:id="@+id/widget_wtime_7"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:layout_weight="3"
+                android:layout_weight="1"
+                android:paddingBottom="16dp"
                 android:fontFamily="sans-serif-medium"
                 android:gravity="center"
                 android:maxLines="1"
@@ -634,18 +686,6 @@
                 android:shadowRadius="10"
                 android:textColor="#FF3CE864"
                 android:textSize="30sp" />
-
-            <TextView
-                android:id="@+id/widget_wlabel_7"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:alpha="0.8"
-                android:fontFamily="sans-serif-medium"
-                android:maxLines="1"
-                android:shadowColor="#FF00C828"
-                android:shadowRadius="4"
-                android:textColor="#FF3CE864"
-                android:textSize="10sp" />
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

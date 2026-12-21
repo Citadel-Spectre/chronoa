@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="alarm">Alarm</string>
+    <string name="timer">Timer</string>
+    <string name="stopwatch">Stoppur</string>
+    <string name="lap">Varv</string>
+    <string name="lap_n">Varv %1$d</string>
+    <string name="add_alarm">Lägg till alarm</string>
+    <string name="new_alarm">Nytt alarm</string>
+    <string name="edit_alarm">Ändra alarm</string>
+    <string name="save">Spara</string>
+    <string name="no_alarms">Inga alarm än.\nTryck på ett alarm för att ändra tiden, håll inne för att ta bort det.</string>
+    <string name="delete_after">Ta bort när klart</string>
+    <string name="repeat_forever">Upprepa varje vecka</string>
+    <!-- Måndag till söndag. -->
+    <string name="day_letters">MTOTFLS</string>
+    <string name="alarm_on">På</string>
+    <string name="language">Språk</string>
+    <string name="language_row">Språk: %1$s</string>
+    <string name="language_phone">Telefonens språk</string>
+    <string-array name="theme_names">
+        <item>Snö</item>
+        <item>Neonblå</item>
+        <item>Isblå</item>
+        <item>Kunglig</item>
+        <item>Karmosin</item>
+        <item>Nixie</item>
+        <item>Cyberpunk</item>
+        <item>Matrix</item>
+    </string-array>
+    <string name="ok">OK</string>
+    <string name="cancel">Avbryt</string>
+    <string name="label_hint">Namn (valfritt)</string>
+    <string name="fix_volume">Alarmvolymen är avstängd, så alarmen ringer tyst. Tryck för att höja den.</string>
+    <string name="volume_raised">Alarmvolymen höjdes</string>
+    <string name="volume_off_warning">Obs: alarmvolymen är avstängd</string>
+    <string name="delete_alarm">Ta bort det här alarmet?</string>
+    <string name="delete">Ta bort</string>
+    <string name="alarm_in_hours">Alarm om %1$d h %2$d min</string>
+    <string name="alarm_in_minutes">Alarm om %1$d min</string>
+    <string name="start">Starta</string>
+    <string name="pause">Pausa</string>
+    <string name="resume">Fortsätt</string>
+    <string name="reset">Nollställ</string>
+    <string name="times_up">Tiden är ute</string>
+    <string name="stop">Stopp</string>
+    <string name="dismiss">Stäng av</string>
+    <string name="hold">Håll</string>
+    <string name="no_snooze">Inga snoozar kvar</string>
+    <string name="back">Tillbaka</string>
+    <string name="wake_check_title">Vakenkoll: lös talet för att stänga av</string>
+    <string name="wake_check_wrong">Inte riktigt, försök med det här</string>
+    <string name="snooze">Snooza</string>
+    <string name="snoozed">Snoozar i %1$d minuter</string>
+    <string name="snooze_row">Snooze: %1$d min</string>
+    <string name="snooze_length">Snoozetid (minuter)</string>
+    <string name="channel_ringing">Alarm och timrar som ringer</string>
+    <string name="widget_description">Din timer som räknar ner, i den glödande klockstilen</string>
+    <string name="widget_running">Timer</string>
+    <string name="widget_paused">❚❚ Pausad</string>
+    <string name="status_countdown">Nedräkning i statusfältet</string>
+    <string name="widget_countdown">Nedräkning</string>
+    <string name="add_widget">Lägg till liten</string>
+    <string name="add_wide_widget">Lägg till stor</string>
+    <string name="widget_wide_name">Chronoa bred</string>
+    <string name="widget_wide_description">Tiden i stora siffror, med nedräkningar bredvid</string>
+    <string name="channel_timer">Nedräkningar</string>
+    <string name="snoozed_alarm">Snoozat alarm</string>
+    <string name="rings_at">Ringer %1$s</string>
+    <string name="skip">Hoppa över</string>
+    <string name="settings">Inställningar</string>
+    <string name="widget">Widget</string>
+    <string name="widget_clock_show">Klocka</string>
+    <string name="widget_clock_show_hint">När det inte finns något att visa visar widgeten Chronoa-loggan</string>
+    <string name="show_explanations">Visa förklaringar</string>
+    <string name="widget_opacity">Täckning: %1$d%%</string>
+    <string name="max_ring_row">Sluta ringa efter: %1$d min</string>
+    <string name="max_ring_title">Sluta ringa efter (minuter)</string>
+    <string name="tone_row">Alarmljud: %1$s</string>
+    <string name="default_tone">Standard</string>
+    <string name="vibrate">Vibrera</string>
+    <string name="snooze_limit_row">Snoozegräns: %1$s</string>
+    <string name="snooze_limit_title">Antal snoozar per alarm</string>
+    <string name="no_limit">Ingen gräns</string>
+    <string name="wake_check">Vakenkoll</string>
+    <string name="wake_check_hint">Lös ett enkelt tal innan alarmet kan stängas av</string>
+    <string name="sound_button">Ljud: %1$s</string>
+    <string name="gentle_wake">Mjuk väckning</string>
+    <string name="gentle_wake_hint">Alarmen börjar tyst och blir starkare under 30 sekunder</string>
+    <string name="hold_dismiss">Håll för att stänga av</string>
+    <string name="hold_dismiss_hint">Stäng av kräver ett tryck på en sekund, så ett råkat tryck inte stoppar alarmet</string>
+    <string name="alarm_lead">Nedräkning före alarm börjar</string>
+    <string name="lead_5">5 min före</string>
+    <string name="lead_10">10 min före</string>
+    <string name="status_countdown_hint">Timrar medan de går, alarm strax innan de ringer</string>
+    <string name="widget_countdown_hint">När den är av visar widgeten bara tiden</string>
+    <string name="timer_ends_at">Slutar %1$s</string>
+    <string name="timer_paused">Pausad · %1$s kvar</string>
+    <string name="channel_missed">Missade alarm</string>
+    <string name="missed_alarm">Missat alarm</string>
+    <string name="channel_ringing_quiet">Alarm på skärmen</string>
+    <string name="fix_notifications">Aviseringar är avstängda, så alarmen kan inte ringa. Tryck för att slå på dem.</string>
+    <string name="fix_exact">Alarmen kan ringa sent. Tryck för att tillåta \"Alarm och påminnelser\".</string>
+    <string name="fix_fullscreen">Alarmen kan inte visas på låsskärmen. Tryck för att tillåta aviseringar i helskärm.</string>
+    <string name="fix_overlay">Alarmen kan inte ta över skärmen medan du använder telefonen. Tryck för att tillåta \"Visa över andra appar\".</string>
+</resources>

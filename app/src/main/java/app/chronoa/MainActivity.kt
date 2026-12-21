@@ -13,7 +13,6 @@ import android.os.Build
 import android.os.Bundle
 import android.media.RingtoneManager
 import java.util.Calendar
-import java.text.DateFormatSymbols
 import android.media.AudioManager
 import android.graphics.Color
 import android.view.inputmethod.EditorInfo
@@ -29,6 +28,7 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.FrameLayout
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.NumberPicker
@@ -38,6 +38,8 @@ import android.widget.Toast
 import java.util.Locale
 
 class MainActivity : Activity() {
+    override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(Lang.wrap(base))
+
     private lateinit var tabAlarm: TextView
     private lateinit var tabStopwatch: TextView
     private lateinit var stopwatch: StopwatchPane
@@ -95,6 +97,7 @@ class MainActivity : Activity() {
         list.emptyView = findViewById(R.id.empty)
         findViewById<View>(R.id.add_alarm).setOnClickListener { pickTime(null) }
         themeShown = Store.theme(this)
+        langShown = Store.language(this)
         findViewById<View>(R.id.glow_line).setBackgroundColor((Theme.glow(this) and 0x00FFFFFF) or 0x55000000)
         findViewById<ImageButton>(R.id.settings).imageTintList = android.content.res.ColorStateList.valueOf(Theme.core(this))
         findViewById<View>(R.id.settings).setOnClickListener {
@@ -113,7 +116,7 @@ class MainActivity : Activity() {
         resetButton.setOnClickListener { resetTimer() }
 
         showTab(intent.getIntExtra(Timer.EXTRA_TAB, Store.tab(this)))
-        Controls.symbol(findViewById(R.id.add_alarm), "+")
+        Controls.symbol(findViewById(R.id.add_alarm), Symbols.PLUS)
         Controls.button(startButton)
         Controls.button(resetButton)
         Glow.apply(findViewById<View>(android.R.id.content))
@@ -132,10 +135,11 @@ class MainActivity : Activity() {
 
     /** The theme this screen was drawn in; a new one picked in settings redraws it. */
     private var themeShown = 0
+    private var langShown = ""
 
     override fun onResume() {
         super.onResume()
-        if (Store.theme(this) != themeShown) {
+        if (Store.theme(this) != themeShown || Store.language(this) != langShown) {
             recreate()
             return
         }
@@ -149,7 +153,6 @@ class MainActivity : Activity() {
     override fun onPause() {
         stopwatch.pause()
         handler.removeCallbacks(tick)
-        window.decorView.removeCallbacks(snoozeOver)
         super.onPause()
     }
 
@@ -175,8 +178,8 @@ class MainActivity : Activity() {
         /** A space as wide as a digit, so the colon stays put while typing. */
         private const val FIGURE_SPACE = '\u2007'
         private const val REQ_TONE = 1
-        private const val WEEKDAYS = 0b0011111
-        private const val WEEKENDS = 0b1100000
+        /** Greyed-out day letters. */
+        private val DIM_GREY = Color.rgb(78, 81, 89)
     }
 
     // Alarms
@@ -184,13 +187,7 @@ class MainActivity : Activity() {
     private fun refreshAlarms() {
         adapter.items = Store.alarms(this)
         adapter.notifyDataSetChanged()
-        // When a snooze comes due, its row goes back from Dismiss to Skip once.
-        window.decorView.removeCallbacks(snoozeOver)
-        val left = Store.snoozeAt(this) - System.currentTimeMillis()
-        if (left > 0) window.decorView.postDelayed(snoozeOver, left + 500)
     }
-
-    private val snoozeOver = Runnable { refreshAlarms() }
 
     /**
      * Setting an alarm's time, laid out like the Timer tab: a big HH:MM display, the keypad, and
@@ -219,8 +216,30 @@ class MainActivity : Activity() {
         entryTone = existing?.tone.orEmpty()
         // A square key with a note on it; the chosen sound's name shows when picked.
         val sound = Button(this).apply {
-            Controls.symbol(this, "♪")
+            Controls.symbol(this, Symbols.NOTE)
             setOnClickListener { pickEntryTone() }
+        }
+        // The days it rings on: tap a letter to light it up.
+        var days = existing?.days ?: 0
+        lateinit var letters: LinearLayout
+        letters = dayLetters(28f) { i ->
+            days = days xor (1 shl i)
+            showDays(letters, days, true)
+        }
+        // ▶✕ deletes it once done, ∞ repeats it every week; one or the other, or neither.
+        val deleteKey = Button(this).apply { contentDescription = getString(R.string.delete_after) }
+        val foreverKey = Button(this).apply { contentDescription = getString(R.string.repeat_forever) }
+        Controls.toggle(deleteKey, Symbols.DELETE)
+        Controls.toggle(foreverKey, Symbols.FOREVER)
+        deleteKey.isSelected = existing?.deleteAfter == true
+        foreverKey.isSelected = existing?.forever == true
+        deleteKey.setOnClickListener {
+            deleteKey.isSelected = !deleteKey.isSelected
+            if (deleteKey.isSelected) foreverKey.isSelected = false
+        }
+        foreverKey.setOnClickListener {
+            foreverKey.isSelected = !foreverKey.isSelected
+            if (foreverKey.isSelected) deleteKey.isSelected = false
         }
         entrySound = sound
         updateEntrySound()
@@ -251,12 +270,14 @@ class MainActivity : Activity() {
             val (h, m) = entered ?: listOf(existing!!.hour, existing.minute)
             val base = existing ?: Alarm(Store.newAlarmId(this), h, m, true)
             closeEntry()
-            // A new time means any skip set for the old one no longer applies.
+            val forever = foreverKey.isSelected
+            // A new time means any skip set for the old one no longer applies, and the count
+            // of days done starts over. ∞ with no days picked means every day.
             save(
                 base.copy(
                     hour = h, minute = m, enabled = true, label = label.text.toString().trim(), skip = 0,
-                    // Editing starts the delete-after count over.
-                    deleteAfter = false, rung = 0, tone = entryTone,
+                    days = if (forever && days == 0) Alarm.EVERY_DAY else days,
+                    deleteAfter = deleteKey.isSelected, forever = forever, rung = 0, tone = entryTone,
                 ),
             )
         }
@@ -286,15 +307,24 @@ class MainActivity : Activity() {
                 marginEnd = (48 * dp).toInt()
                 bottomMargin = (8 * dp).toInt()
             })
-            addView(display, full().apply { bottomMargin = (16 * dp).toInt() })
+            addView(display, full())
+            addView(letters, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (48 * dp).toInt()).apply {
+                marginStart = (40 * dp).toInt()
+                marginEnd = (40 * dp).toInt()
+                bottomMargin = (8 * dp).toInt()
+            })
             addView(keypad, full())
             addView(buttons, full().apply { topMargin = (8 * dp).toInt() })
         }
-        // The sound key, bottom right.
+        // ▶✕ and ∞ bottom left, the sound key bottom right.
         val bottom = LinearLayout(this).apply {
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
-            setPadding((20 * dp).toInt(), 0, (16 * dp).toInt(), (12 * dp).toInt())
-            addView(sound, LinearLayout.LayoutParams((64 * dp).toInt(), (64 * dp).toInt()))
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), (12 * dp).toInt())
+            fun key() = LinearLayout.LayoutParams((64 * dp).toInt(), (64 * dp).toInt())
+            addView(deleteKey, key())
+            addView(foreverKey, key().apply { marginStart = (8 * dp).toInt() })
+            addView(View(this@MainActivity), LinearLayout.LayoutParams(0, 1, 1f))
+            addView(sound, key())
         }
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -303,6 +333,7 @@ class MainActivity : Activity() {
         }
         keypad.digits = ""
         Glow.apply(page)
+        showDays(letters, days, true)
         content.isFocusableInTouchMode = true
         content.requestFocus()
         alarmEntry.removeAllViews()
@@ -382,108 +413,38 @@ class MainActivity : Activity() {
         updateBanner()
     }
 
-    private val dayNames get() = DateFormatSymbols(Locale.ENGLISH).shortWeekdays.let { w ->
-        // Monday first.
-        listOf(w[Calendar.MONDAY], w[Calendar.TUESDAY], w[Calendar.WEDNESDAY], w[Calendar.THURSDAY], w[Calendar.FRIDAY], w[Calendar.SATURDAY], w[Calendar.SUNDAY])
-    }
-
-    /** "Once", "Every day", "Weekdays", "Weekends", "Mon–Thu" or "Mon Wed Fri". */
-    private fun daysText(days: Int): String {
-        if (days == 0) return getString(R.string.once)
-        if (days == Alarm.EVERY_DAY) return getString(R.string.every_day)
-        if (days == WEEKDAYS) return getString(R.string.weekdays)
-        if (days == WEEKENDS) return getString(R.string.weekends)
-        val on = (0..6).filter { days and (1 shl it) != 0 }
-        // A run of three or more days in a row reads better as a range.
-        return if (on.size >= 3 && on.last() - on.first() == on.size - 1) {
-            "${dayNames[on.first()]}–${dayNames[on.last()]}"
-        } else {
-            on.joinToString(" ") { dayNames[it] }
-        }
-    }
-
-    private fun dayIndex(time: Long) = Scheduler.weekday(Calendar.getInstance().apply { timeInMillis = time })
-
-    /** "deleted after" note for a delete-after alarm: after its ring, or after its last remaining day. */
-    private fun deleteText(a: Alarm): String {
-        if (!a.deleteAfter) return ""
-        if (!a.repeats) return getString(R.string.then_deleted)
-        val left = a.days and a.rung.inv()
-        // The last of the remaining days to come round, counting from today.
-        val today = Scheduler.weekday(Calendar.getInstance())
-        val last = (0..6).map { (today + it) % 7 }.lastOrNull { left and (1 shl it) != 0 } ?: return getString(R.string.then_deleted)
-        return getString(R.string.deletes_after, dayNames[last])
-    }
-
-    private fun dayName(time: Long): String {
-        val cal = Calendar.getInstance().apply { timeInMillis = time }
-        return dayNames[Scheduler.weekday(cal)]
-    }
-
-    /** The weekday picker, opened from an alarm's Repeated box. */
-    private fun pickDays(a: Alarm) {
-        val dp = resources.displayMetrics.density
-        var days = a.days
-        val dialog = android.app.Dialog(this)
-        val full = DateFormatSymbols(Locale.ENGLISH).weekdays.let { w ->
-            listOf(w[Calendar.MONDAY], w[Calendar.TUESDAY], w[Calendar.WEDNESDAY], w[Calendar.THURSDAY], w[Calendar.FRIDAY], w[Calendar.SATURDAY], w[Calendar.SUNDAY])
-        }
-        val boxes = full.mapIndexed { i, name ->
-            CheckBox(this).apply {
-                text = name
-                textSize = 20f
-                isChecked = days and (1 shl i) != 0
-                setPadding((12 * dp).toInt(), (6 * dp).toInt(), 0, (6 * dp).toInt())
-                setOnCheckedChangeListener { _, on -> days = if (on) days or (1 shl i) else days and (1 shl i).inv() }
-                Controls.check(this, round = true)
-            }
-        }
-        fun set(mask: Int) = boxes.forEachIndexed { i, b -> b.isChecked = mask and (1 shl i) != 0 }
-        fun button(text: Int, onClick: () -> Unit) = Button(this).apply {
-            setText(text)
-            Controls.button(this)
-            setOnClickListener { onClick() }
-        }
-        fun row(vararg buttons: Button) = LinearLayout(this).apply {
-            for (b in buttons) addView(b, LinearLayout.LayoutParams(0, (52 * dp).toInt(), 1f).apply {
-                marginStart = (3 * dp).toInt()
-                marginEnd = (3 * dp).toInt()
-            })
-        }
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding((20 * dp).toInt(), (20 * dp).toInt(), (20 * dp).toInt(), (16 * dp).toInt())
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(getColor(R.color.bg))
-                cornerRadius = 24 * dp
-                setStroke((1.5f * dp).toInt(), Color.rgb(58, 61, 68))
-            }
+    /** Seven day letters, Monday first, each tappable when [onTap] is given. */
+    private fun dayLetters(sizeSp: Float, onTap: ((Int) -> Unit)?) = LinearLayout(this).apply {
+        gravity = Gravity.CENTER
+        val names = getString(R.string.day_letters)
+        for (i in 0..6) {
             addView(TextView(this@MainActivity).apply {
-                setText(R.string.repeat_on)
-                textSize = 22f
-                setPadding((8 * dp).toInt(), 0, 0, (8 * dp).toInt())
+                text = names[i].toString()
+                textSize = sizeSp
+                gravity = Gravity.CENTER
+                includeFontPadding = false
+                if (onTap != null) {
+                    setOnClickListener { onTap(i) }
+                    background = getDrawable(android.R.drawable.list_selector_background)
+                }
+            }, if (onTap != null) LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+            else LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                marginEnd = (resources.displayMetrics.density).toInt()
             })
-            boxes.forEach { addView(it) }
-            addView(row(
-                button(R.string.weekdays) { set(WEEKDAYS) },
-                button(R.string.every_day) { set(Alarm.EVERY_DAY) },
-                button(R.string.clear) { set(0) },
-            ), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = (12 * dp).toInt() })
-            addView(row(
-                button(R.string.cancel) { dialog.dismiss() },
-                button(R.string.done) {
-                    dialog.dismiss()
-                    // New days: an old skip may not fall on them any more.
-                    save(a.copy(days = days, skip = 0, rung = 0), announce = false)
-                },
-            ), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = (8 * dp).toInt() })
         }
-        Glow.apply(content)
-        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
-        dialog.setContentView(content)
-        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
-        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.88f).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT)
-        dialog.show()
+    }
+
+    /** Lights the letters of the days in [days]; the rest are greyed out. */
+    private fun showDays(row: LinearLayout, days: Int, on: Boolean) {
+        for (i in 0..6) {
+            val t = row.getChildAt(i) as TextView
+            if (on && days and (1 shl i) != 0) {
+                Glow.style(t)
+            } else {
+                t.setTextColor(DIM_GREY)
+                t.setShadowLayer(0f, 0f, 0f, 0)
+            }
+        }
     }
 
     private fun alarmVolumeOff(): Boolean {
@@ -528,83 +489,53 @@ class MainActivity : Activity() {
 
         override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
             val v = convertView ?: layoutInflater.inflate(R.layout.item_alarm, parent, false).also {
-                Controls.check(it.findViewById(R.id.daily))
-                Controls.switch(it.findViewById(R.id.enabled))
-                Controls.button(it.findViewById(R.id.skip))
+                Controls.light(it.findViewById(R.id.enabled))
+                it.findViewById<LinearLayout>(R.id.days).addView(dayLetters(15f, null))
                 Glow.apply(it)
+                val line = Theme.core(this@MainActivity)
+                it.findViewById<View>(R.id.line_top).setBackgroundColor(line)
+                it.findViewById<View>(R.id.line_bottom).setBackgroundColor(line)
             }
             val a = items[position]
-            val time = v.findViewById<TextView>(R.id.time)
-            val details = v.findViewById<TextView>(R.id.details)
-            val repeat = v.findViewById<CheckBox>(R.id.daily)
-            val enabled = v.findViewById<Switch>(R.id.enabled)
-            val skip = v.findViewById<Button>(R.id.skip)
-
-            time.text = formatTime(a.hour, a.minute)
-            time.alpha = if (a.enabled) 1f else 0.4f
-            details.text = listOf(a.label, deleteText(a)).filter { it.isNotEmpty() }.joinToString(" · ")
-            details.visibility = if (details.text.isEmpty()) View.GONE else View.VISIBLE
-            details.alpha = if (a.enabled) 0.8f else 0.4f
-            val days = v.findViewById<TextView>(R.id.days)
-            days.text = daysText(a.days)
-            days.alpha = if (a.enabled) 0.8f else 0.4f
+            val fade = if (a.enabled) 1f else 0.4f
+            v.findViewById<TextView>(R.id.time).apply {
+                text = formatTime(a.hour, a.minute)
+                alpha = fade
+            }
+            v.findViewById<TextView>(R.id.label).apply {
+                text = a.label
+                visibility = if (a.label.isEmpty()) View.GONE else View.VISIBLE
+                alpha = fade
+            }
+            // ∞ or ▶✕ above the days; neither for an alarm that just turns itself off.
+            v.findViewById<ImageView>(R.id.mode).apply {
+                val symbol = when {
+                    a.forever -> Symbols.FOREVER
+                    a.deleteAfter -> Symbols.DELETE
+                    else -> null
+                }
+                visibility = if (symbol == null) View.INVISIBLE else View.VISIBLE
+                if (symbol != null && tag != symbol) {
+                    setImageDrawable(SymbolIcon(this@MainActivity, symbol))
+                    tag = symbol
+                }
+                alpha = fade
+            }
+            val days = v.findViewById<LinearLayout>(R.id.days)
+            showDays(days.getChildAt(0) as LinearLayout, a.days, true)
+            days.alpha = fade
+            // Only one line between two alarms: the first one also gets one on top.
+            v.findViewById<View>(R.id.line_top).visibility = if (position == 0) View.VISIBLE else View.GONE
             v.setOnClickListener { pickTime(a) }
             v.setOnLongClickListener { confirmDelete(a); true }
 
-            // The box opens the weekday picker instead of ticking itself.
-            repeat.setOnCheckedChangeListener(null)
-            repeat.isChecked = a.repeats
-            repeat.setOnClickListener {
-                repeat.isChecked = a.repeats
-                pickDays(a)
-            }
-
-            // While this alarm is snoozed the button dismisses the snooze; once that's gone it's
-            // back to Skip once.
-            val now = System.currentTimeMillis()
-            if (Store.snoozeAt(this@MainActivity) > now && Store.snoozeAlarmId(this@MainActivity) == a.id) {
-                skip.visibility = View.VISIBLE
-                skip.text = getString(R.string.dismiss_snooze)
-                skip.setOnClickListener {
-                    Upcoming.skip(this@MainActivity, 0)
-                    refreshAlarms()
-                }
-                bindSwitch(enabled, a)
-                return v
-            }
-
-            // Skip once: only for a repeating alarm that's on. Tapping again undoes it.
-            val skipping = a.skip > now
-            skip.visibility = if (a.enabled && a.repeats) View.VISIBLE else View.GONE
-            skip.text = if (skipping) getString(R.string.skipping, dayName(a.skip)) else getString(R.string.skip_once)
-            skip.setOnClickListener {
-                if (skipping) {
-                    val day = 1 shl dayIndex(a.skip)
-                    save(a.copy(skip = 0, rung = if (a.deleteAfter) a.rung and day.inv() else a.rung), announce = false)
-                } else {
-                    val at = Scheduler.occurrence(a, System.currentTimeMillis())
-                    // A skipped day counts as done for a delete-after alarm.
-                    val next = a.copy(skip = at, rung = if (a.deleteAfter) a.rung or (1 shl dayIndex(at)) else a.rung)
-                    if (next.deleteAfter && next.allDone) {
-                        Store.removeAlarm(this@MainActivity, a.id)
-                        Scheduler.cancel(this@MainActivity, a.id)
-                        Toast.makeText(this@MainActivity, R.string.alarm_finished, Toast.LENGTH_SHORT).show()
-                        refreshAlarms()
-                    } else {
-                        save(next, announce = false)
-                    }
-                }
-            }
-
-            bindSwitch(enabled, a)
-            return v
-        }
-
-        // Clear listeners before setting state so recycled rows don't fire for the wrong alarm.
-        private fun bindSwitch(enabled: Switch, a: Alarm) {
+            // Clear listeners before setting state so recycled rows don't fire for the wrong alarm.
+            val enabled = v.findViewById<CheckBox>(R.id.enabled)
             enabled.setOnCheckedChangeListener(null)
             enabled.isChecked = a.enabled
-            enabled.setOnCheckedChangeListener { _, checked -> save(a.copy(enabled = checked)) }
+            // Turned back on, it starts its days over.
+            enabled.setOnCheckedChangeListener { _, checked -> save(a.copy(enabled = checked, rung = if (checked) 0 else a.rung)) }
+            return v
         }
     }
 

@@ -39,14 +39,27 @@ object Controls {
     }
 
     /**
-     * A symbol key: the glowing [symbol] ("+" or "♪") drawn dead centre on the button face, sized
-     * by the button rather than the phone's font size, so it never sits off-centre.
+     * A symbol key: the glowing [symbol] (see [Symbols]) drawn dead centre on the button face,
+     * sized by the button rather than the phone's font size, so it never sits off-centre.
      */
     fun symbol(b: Button, symbol: String) {
         button(b)
         b.text = ""
         b.contentDescription = b.contentDescription ?: symbol
-        if (android.os.Build.VERSION.SDK_INT >= 23) b.foreground = SymbolDrawable(b.context, symbol)
+        if (android.os.Build.VERSION.SDK_INT >= 23) b.foreground = SymbolDrawable(b.context, symbol, toggle = false)
+        else b.text = symbol
+    }
+
+    /**
+     * An on/off symbol key: darker, with a dim symbol, until it's turned on with
+     * [Button.setSelected]; then it sits pressed in and the symbol lights up.
+     */
+    fun toggle(b: Button, symbol: String) {
+        b.background = DomeDrawable(b.context, toggle = true)
+        b.stateListAnimator = null
+        b.text = ""
+        b.contentDescription = b.contentDescription ?: symbol
+        if (android.os.Build.VERSION.SDK_INT >= 23) b.foreground = SymbolDrawable(b.context, symbol, toggle = true)
         else b.text = symbol
     }
 
@@ -56,11 +69,21 @@ object Controls {
         b.compoundDrawablePadding = (8 * dp).toInt()
     }
 
+    /** A round on/off button: a ring around a domed face that lights up in the theme color when on. */
+    fun light(b: CompoundButton) {
+        b.buttonDrawable = LightDrawable(b.context)
+        b.background = null
+    }
+
+    /** A settings switch, shown as the same light-up round button as [light] instead of a slider. */
     fun switch(s: Switch) {
-        s.thumbDrawable = ThumbDrawable(s.context)
-        s.trackDrawable = TrackDrawable(s.context)
+        s.thumbDrawable = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+        s.trackDrawable = LightDrawable(s.context)
         s.thumbTintList = null
         s.trackTintList = null
+        s.switchMinWidth = (44 * s.resources.displayMetrics.density).toInt()
+        // Tall enough that the button never gets cut off, whatever the row's padding.
+        s.minHeight = (44 * s.resources.displayMetrics.density).toInt() + s.paddingTop + s.paddingBottom
     }
 }
 
@@ -78,7 +101,8 @@ private abstract class StateDrawable(context: Context) : Drawable() {
 
     override fun onStateChange(state: IntArray): Boolean {
         val p = android.R.attr.state_pressed in state
-        val c = android.R.attr.state_checked in state
+        // Selected counts as on, for the toggle keys.
+        val c = android.R.attr.state_checked in state || android.R.attr.state_selected in state
         val e = android.R.attr.state_enabled in state
         val changed = p != pressed || c != checked || e != enabled
         pressed = p
@@ -95,46 +119,144 @@ private abstract class StateDrawable(context: Context) : Drawable() {
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
-/** A glowing "+" or "♪" centred on a domed button's face (see [DomeDrawable] for its insets). */
-private class SymbolDrawable(context: Context, private val symbol: String) : StateDrawable(context) {
-    private val note = android.graphics.Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textAlign = Paint.Align.CENTER
-        typeface = android.graphics.Typeface.DEFAULT_BOLD
-    }
-
+/** A glowing symbol centred on a domed button's face (see [DomeDrawable] for its insets). */
+private class SymbolDrawable(context: Context, private val symbol: String, private val toggle: Boolean) : StateDrawable(context) {
     override fun draw(canvas: Canvas) {
         val face = RectF(bounds).apply { inset(4 * dp, 3 * dp); bottom -= 3 * dp }
-        val cx = face.centerX()
-        val cy = face.centerY() + if (pressed) 1.5f * dp else 0f
+        val down = pressed || (toggle && checked)
+        val cy = face.centerY() + if (down) 1.5f * dp else 0f
         val size = minOf(face.width(), face.height()) * 0.42f
-        val core = if (enabled) glowCore else (glowCore and 0x00FFFFFF) or 0x55000000
-        if (symbol == "+") {
-            paint.style = Paint.Style.STROKE
+        val state = when {
+            !enabled -> Symbols.DIM
+            toggle && !checked -> Symbols.DIM
+            else -> Symbols.LIT
+        }
+        Symbols.draw(canvas, symbol, face.centerX(), cy, size, state, glowCore, glow, dp)
+    }
+}
+
+/** A symbol on its own, as in the alarm list: lit in the theme color, or dimmed when [lit] is false. */
+class SymbolIcon(context: Context, private val symbol: String) : Drawable() {
+    private val dp = context.resources.displayMetrics.density
+    private val core = Theme.core(context)
+    private val glow = Theme.glow(context)
+    var lit = true
+        set(v) { field = v; invalidateSelf() }
+
+    override fun draw(canvas: Canvas) {
+        val b = bounds
+        Symbols.draw(canvas, symbol, b.exactCenterX(), b.exactCenterY(), b.height() * 0.62f, if (lit) Symbols.LIT else Symbols.DIM, core, glow, dp)
+    }
+
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(colorFilter: ColorFilter?) {}
+
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
+
+/**
+ * The app's symbols, drawn as shapes so they sit exactly centred whatever the phone's fonts:
+ * "+" (add), "♪" (sound), "∞" (repeats forever) and "▶✕" (deleted once done; the ✕ is red).
+ */
+object Symbols {
+    const val PLUS = "+"
+    const val NOTE = "♪"
+    const val FOREVER = "∞"
+    const val DELETE = "▶✕"
+
+    const val LIT = 0
+    const val DIM = 1
+
+    private val RED = Color.rgb(255, 48, 40)
+    private val RED_GLOW = Color.rgb(220, 0, 0)
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    /** Draws [symbol] centred on ([cx], [cy]); [size] is about the height of a "+". */
+    fun draw(canvas: Canvas, symbol: String, cx: Float, cy: Float, size: Float, state: Int, core: Int, glow: Int, dp: Float) {
+        val lit = state == LIT
+        fun ink(color: Int, glowColor: Int, style: Paint.Style, width: Float = 0f) {
+            paint.reset()
+            paint.isAntiAlias = true
+            paint.style = style
+            paint.strokeWidth = width
             paint.strokeCap = Paint.Cap.ROUND
-            paint.strokeWidth = size * 0.17f
-            paint.color = core
-            paint.setShadowLayer(5 * dp, 0f, 0f, glow)
-            canvas.drawLine(cx - size / 2, cy, cx + size / 2, cy, paint)
-            canvas.drawLine(cx, cy - size / 2, cx, cy + size / 2, paint)
-            paint.clearShadowLayer()
-        } else {
-            note.textSize = size * 1.25f
-            note.color = core
-            note.setShadowLayer(5 * dp, 0f, 0f, glow)
-            // Centre the glyph's actual ink, not its text line.
-            val r = android.graphics.Rect().also { note.getTextBounds(symbol, 0, symbol.length, it) }
-            canvas.drawText(symbol, cx - r.exactCenterX(), cy - r.exactCenterY(), note)
+            paint.strokeJoin = Paint.Join.ROUND
+            paint.color = if (lit) color else (color and 0x00FFFFFF) or 0x4C000000
+            if (lit) paint.setShadowLayer(5 * dp, 0f, 0f, glowColor)
+        }
+        // Each shape is drawn in units of [size] around (0, 0), then moved into place.
+        val m = android.graphics.Matrix().apply { setScale(size, size); postTranslate(cx, cy) }
+        fun place(p: Path) = p.apply { transform(m) }
+        when (symbol) {
+            PLUS -> {
+                ink(core, glow, Paint.Style.STROKE, size * 0.17f)
+                canvas.drawPath(place(Path().apply {
+                    moveTo(-0.5f, 0f); lineTo(0.5f, 0f)
+                    moveTo(0f, -0.5f); lineTo(0f, 0.5f)
+                }), paint)
+            }
+            NOTE -> {
+                // An eighth note: a tilted head, a stem up from its right side, and a flag.
+                val note = Path()
+                note.addOval(RectF(-0.30f, -0.15f, 0.12f, 0.15f), Path.Direction.CW)
+                note.transform(android.graphics.Matrix().apply { setRotate(-22f); postTranslate(-0.11f, 0.42f) })
+                note.addRect(RectF(0.02f, -0.55f, 0.11f, 0.38f), Path.Direction.CW)
+                note.moveTo(0.02f, -0.55f)
+                note.cubicTo(0.12f, -0.30f, 0.46f, -0.28f, 0.36f, 0.06f)
+                note.cubicTo(0.34f, -0.12f, 0.24f, -0.20f, 0.06f, -0.24f)
+                note.close()
+                // Centre the ink itself.
+                val r = RectF().also { note.computeBounds(it, true) }
+                note.offset(-r.centerX(), -r.centerY())
+                ink(core, glow, Paint.Style.FILL)
+                canvas.drawPath(place(note), paint)
+            }
+            FOREVER -> {
+                // A lemniscate, 1.5 wide, drawn as one line that passes behind itself in the
+                // middle: it stops just short of the crossing and picks up again past it.
+                val loop = Path()
+                val gap = 0.36
+                val from = 1.5 * Math.PI + gap
+                val to = 3.5 * Math.PI - gap
+                for (i in 0..96) {
+                    val t = from + (to - from) * i / 96
+                    val d = 1 + Math.sin(t) * Math.sin(t)
+                    val x = (0.75 * Math.cos(t) / d).toFloat()
+                    val y = (0.75 * Math.sin(t) * Math.cos(t) / d * 1.25).toFloat()
+                    if (i == 0) loop.moveTo(x, y) else loop.lineTo(x, y)
+                }
+                ink(core, glow, Paint.Style.STROKE, size * 0.15f)
+                canvas.drawPath(place(loop), paint)
+            }
+            DELETE -> {
+                // A play arrow with a red ✕ over its tip.
+                val play = Path().apply {
+                    moveTo(-0.72f, -0.42f); lineTo(-0.72f, 0.42f); lineTo(-0.02f, 0f); close()
+                }
+                ink(core, glow, Paint.Style.FILL)
+                paint.pathEffect = android.graphics.CornerPathEffect(size * 0.08f)
+                canvas.drawPath(place(play), paint)
+                ink(RED, RED_GLOW, Paint.Style.STROKE, size * 0.2f)
+                paint.strokeCap = Paint.Cap.SQUARE
+                canvas.drawPath(place(Path().apply {
+                    moveTo(0.02f, -0.36f); lineTo(0.72f, 0.36f)
+                    moveTo(0.72f, -0.36f); lineTo(0.02f, 0.36f)
+                }), paint)
+            }
         }
     }
 }
 
 /** A domed grey button face; the button's own glowing text sits on top. */
-private class DomeDrawable(context: Context) : StateDrawable(context) {
+private class DomeDrawable(context: Context, private val toggle: Boolean = false) : StateDrawable(context) {
     override fun draw(canvas: Canvas) {
         // Leave room around the face for the cast shadow.
         val r = RectF(bounds).apply { inset(4 * dp, 3 * dp); bottom -= 3 * dp }
-        val base = if (enabled) Controls.PLASTIC else Dome.shade(Controls.PLASTIC, 0.7f)
-        Dome.draw(canvas, r, base, pressed || !enabled, dp, radius = minOf(18 * dp, r.height() * 0.4f))
+        // A toggle key is darker while off, and stays pressed in while on.
+        val dark = !enabled || (toggle && !checked)
+        val base = if (dark) Dome.shade(Controls.PLASTIC, 0.7f) else Controls.PLASTIC
+        Dome.draw(canvas, r, base, pressed || !enabled || (toggle && checked), dp, radius = minOf(18 * dp, r.height() * 0.4f))
     }
 }
 
@@ -183,51 +305,42 @@ private class CheckDrawable(context: Context, private val round: Boolean) : Stat
     }
 }
 
-/** The switch's recessed track: a dark groove that glows blue when on. */
-private class TrackDrawable(context: Context) : StateDrawable(context) {
-    override fun getIntrinsicWidth() = (52 * dp).toInt()
-    override fun getIntrinsicHeight() = (30 * dp).toInt()
+/** [Controls.light]: a ring, and inside it a domed button whose centre glows when on. */
+private class LightDrawable(context: Context) : StateDrawable(context) {
+    private val size = (44 * dp).toInt()
+
+    override fun getIntrinsicWidth() = size
+    override fun getIntrinsicHeight() = size
 
     override fun draw(canvas: Canvas) {
-        val r = RectF(bounds).apply { inset(3 * dp, 6 * dp) }
-        val radius = r.height() / 2
-        // Groove: darker at the top where the lip shades it.
-        paint.style = Paint.Style.FILL
-        paint.shader = LinearGradient(0f, r.top, 0f, r.bottom, Color.rgb(4, 4, 6), Color.rgb(30, 32, 36), Shader.TileMode.CLAMP)
-        canvas.drawRoundRect(r, radius, radius, paint)
-        if (checked) {
-            paint.shader = LinearGradient(
-                r.left, 0f, r.right, 0f,
-                Color.argb(70, Color.red(glow), Color.green(glow), Color.blue(glow)),
-                Color.argb(200, Color.red(glow), Color.green(glow), Color.blue(glow)),
-                Shader.TileMode.CLAMP,
-            )
-            canvas.drawRoundRect(r, radius, radius, paint)
-        }
-        paint.shader = null
-        // Lip: light catching the lower edge of the groove.
+        val cx = bounds.exactCenterX()
+        val cy = bounds.exactCenterY()
+        val outer = minOf(bounds.width(), bounds.height()) / 2f - 4 * dp
+        val dim = Color.rgb(78, 81, 89)
+        // The ring.
+        paint.reset()
+        paint.isAntiAlias = true
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 1.2f * dp
-        paint.shader = LinearGradient(0f, r.top, 0f, r.bottom, Color.argb(160, 0, 0, 0), Color.argb(90, 255, 255, 255), Shader.TileMode.CLAMP)
-        canvas.drawRoundRect(r, radius, radius, paint)
+        paint.strokeWidth = 2.6f * dp
+        paint.color = if (checked) glowCore else dim
+        if (checked) paint.setShadowLayer(5 * dp, 0f, 0f, glow)
+        canvas.drawCircle(cx, cy, outer, paint)
+        paint.clearShadowLayer()
+        // The button inside, pressed in while on.
+        val r = outer - 5 * dp
+        val face = RectF(cx - r, cy - r, cx + r, cy + r)
+        Dome.draw(canvas, face, Controls.PLASTIC, checked || pressed, dp, radius = r, castShadow = false)
+        if (!checked) return
+        // Lit from inside.
+        paint.style = Paint.Style.FILL
+        paint.shader = RadialGradient(
+            cx, cy, r,
+            intArrayOf(glowCore, glowCore, Color.argb(0, Color.red(glow), Color.green(glow), Color.blue(glow))),
+            floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP,
+        )
+        paint.setShadowLayer(6 * dp, 0f, 0f, glow)
+        canvas.drawCircle(cx, cy, r * 0.82f, paint)
         paint.shader = null
-    }
-}
-
-/** The switch's knob: a domed grey button with a blue light in it when on. */
-private class ThumbDrawable(context: Context) : StateDrawable(context) {
-    override fun getIntrinsicWidth() = (30 * dp).toInt()
-    override fun getIntrinsicHeight() = (30 * dp).toInt()
-
-    override fun draw(canvas: Canvas) {
-        val r = RectF(bounds).apply { inset(2 * dp, 2 * dp) }
-        Dome.draw(canvas, r, Controls.PLASTIC, pressed, dp, radius = r.width() / 2)
-        if (checked) {
-            paint.style = Paint.Style.FILL
-            paint.color = glowCore
-            paint.setShadowLayer(5 * dp, 0f, 0f, glow)
-            canvas.drawCircle(r.centerX(), r.centerY(), r.width() * 0.13f, paint)
-            paint.clearShadowLayer()
-        }
+        paint.clearShadowLayer()
     }
 }

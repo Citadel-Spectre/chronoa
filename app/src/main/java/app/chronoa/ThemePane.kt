@@ -76,8 +76,9 @@ class ThemePane(private val c: Context, private val onAppThemeChanged: () -> Uni
             marginEnd = (12 * dp).toInt()
         })
 
-        into.addView(preview.view, LinearLayout.LayoutParams((240 * dp).toInt(), (120 * dp).toInt()).apply {
-            gravity = Gravity.CENTER_HORIZONTAL
+        into.addView(preview.view, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            marginStart = (16 * dp).toInt()
+            marginEnd = (16 * dp).toInt()
             topMargin = (20 * dp).toInt()
         })
         Glow.apply(into)
@@ -111,7 +112,7 @@ class ThemePane(private val c: Context, private val onAppThemeChanged: () -> Uni
                 circles += swatch
                 cell.addView(swatch, LinearLayout.LayoutParams((52 * dp).toInt(), (52 * dp).toInt()))
                 cell.addView(TextView(c).apply {
-                    text = theme.name
+                    text = c.resources.getStringArray(R.array.theme_names)[i]
                     textSize = 12f
                     gravity = Gravity.CENTER
                     maxLines = 1
@@ -166,69 +167,58 @@ class ThemePane(private val c: Context, private val onAppThemeChanged: () -> Uni
     /** Redraws the preview, e.g. after the clock is turned on or off. */
     fun refreshPreview() = preview?.update()
 
+    /**
+     * The two widgets side by side over a sample wallpaper, the small one left and the big one
+     * right, drawn from the real widget layouts, each with its own Add button under it.
+     */
     private inner class Preview {
-        private val panel = View(c)
-        private val logo = android.widget.ImageView(c).apply {
-            setImageResource(R.mipmap.ic_launcher_fg)
-            scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
-        }
-        private val time = TextView(c).apply {
-            text = "12:34"
-            textSize = 30f
-            gravity = Gravity.CENTER
-            if (android.os.Build.VERSION.SDK_INT >= 26) typeface = c.resources.getFont(R.font.inter_ui)
-        }
-
-        // A sample countdown under the time, as when an alarm is coming up.
-        private val countdown = TextView(c).apply {
-            text = "04:59"
-            textSize = 20f
-            gravity = Gravity.CENTER
-            if (android.os.Build.VERSION.SDK_INT >= 26) typeface = c.resources.getFont(R.font.inter_ui)
-        }
-        private val label = TextView(c).apply {
-            setText(R.string.alarm)
-            textSize = 9f
-            gravity = Gravity.CENTER
-            alpha = 0.8f
-            if (android.os.Build.VERSION.SDK_INT >= 26) typeface = c.resources.getFont(R.font.inter_ui)
-        }
-        private val texts = LinearLayout(c).apply {
+        private val small = FrameLayout(c)
+        private val big = FrameLayout(c)
+        val view = LinearLayout(c).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            addView(time)
-            addView(countdown)
-            addView(label)
-        }
-        val view = FrameLayout(c).apply {
-            // A sample wallpaper, so see-through shows as see-through.
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.rgb(176, 190, 230), Color.rgb(40, 52, 110), Color.rgb(16, 16, 30))).apply {
-                cornerRadius = 16 * dp
+            val wall = LinearLayout(c).apply {
+                // A sample wallpaper, so see-through shows as see-through.
+                background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.rgb(176, 190, 230), Color.rgb(40, 52, 110), Color.rgb(16, 16, 30))).apply {
+                    cornerRadius = 16 * dp
+                }
+                val pad = (14 * dp).toInt()
+                setPadding(pad, pad, pad, pad)
+                addView(small, LinearLayout.LayoutParams(0, (96 * dp).toInt(), 1f))
+                addView(big, LinearLayout.LayoutParams(0, (96 * dp).toInt(), 2f).apply { marginStart = pad })
             }
-            setPadding((60 * dp).toInt(), (20 * dp).toInt(), (60 * dp).toInt(), (20 * dp).toInt())
-            val tile = FrameLayout(c)
-            tile.addView(panel, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-            tile.addView(logo, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-            tile.addView(texts, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-            addView(tile)
+            addView(wall)
+            // Add small under the small one, Add big under the big one, if the launcher can.
+            val canPin = android.os.Build.VERSION.SDK_INT >= 26 &&
+                android.appwidget.AppWidgetManager.getInstance(c).isRequestPinAppWidgetSupported
+            if (canPin) addView(LinearLayout(c).apply {
+                setPadding((8 * dp).toInt(), (10 * dp).toInt(), (8 * dp).toInt(), 0)
+                val buttons = mutableListOf<android.widget.Button>()
+                // The small button's text shrinks to fit; the big one's matches it.
+                fun match() {
+                    val (small, big) = buttons
+                    if (big.textSize == small.textSize) return
+                    if (android.os.Build.VERSION.SDK_INT >= 26) big.setAutoSizeTextTypeWithDefaults(android.widget.TextView.AUTO_SIZE_TEXT_TYPE_NONE)
+                    big.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, small.textSize)
+                }
+                for ((text, wide, weight) in listOf(Triple(R.string.add_widget, false, 1f), Triple(R.string.add_wide_widget, true, 2f))) {
+                    addView(android.widget.Button(c).also { buttons += it }.apply {
+                        setText(text)
+                        Controls.button(this)
+                        setOnClickListener { TimerWidget.requestPin(c, wide) }
+                    }, LinearLayout.LayoutParams(0, (56 * dp).toInt(), weight).apply {
+                        marginStart = (3 * dp).toInt()
+                        marginEnd = (3 * dp).toInt()
+                    })
+                }
+                buttons[0].addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> buttons[0].post { match() } }
+            })
         }
 
         fun update() {
-            panel.background = c.getDrawable(R.drawable.widget_bg)?.mutate()?.apply { alpha = Store.widgetOpacity(c) * 255 / 100 }
-            val t = Theme.widget(c)
-            for (v in listOf(time, countdown, label)) {
-                v.setTextColor(t.core)
-                v.setShadowLayer(if (v === label) 4 * dp else 10 * dp, 0f, 0f, t.glow)
+            for ((frame, wide) in listOf(small to false, big to true)) {
+                frame.removeAllViews()
+                frame.addView(TimerWidget.preview(c, wide).apply(c, frame))
             }
-            // As on the real widget: the time if on, a countdown under it if on, and the
-            // logo when there's neither.
-            val clock = Store.widgetClock(c)
-            val counting = Store.widgetCountdown(c)
-            time.textSize = if (counting) 26f else 30f
-            time.visibility = if (clock) View.VISIBLE else View.GONE
-            countdown.visibility = if (counting) View.VISIBLE else View.GONE
-            label.visibility = if (counting) View.VISIBLE else View.GONE
-            logo.visibility = if (!clock && !counting) View.VISIBLE else View.GONE
         }
     }
 }

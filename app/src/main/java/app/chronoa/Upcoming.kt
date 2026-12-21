@@ -83,13 +83,19 @@ object Upcoming {
             val day = 1 shl Scheduler.weekday(java.util.Calendar.getInstance().apply { timeInMillis = at })
             val next = when {
                 !a.repeats -> a.copy(enabled = false)
-                // A skipped day counts as done for a delete-after alarm.
-                a.deleteAfter -> a.copy(skip = at, rung = a.rung or day)
-                else -> a.copy(skip = at)
+                a.forever -> a.copy(skip = at)
+                // A skipped day counts as done.
+                else -> a.copy(skip = at, rung = a.rung or day)
             }
             if (next.deleteAfter && (next.allDone || !next.repeats)) {
                 Store.removeAlarm(c, id)
                 Scheduler.cancel(c, id)
+                return refresh(c)
+            }
+            if (next.allDone) {
+                val off = next.copy(enabled = false, rung = 0, skip = 0)
+                Store.putAlarm(c, off)
+                Scheduler.schedule(c, off)
                 return refresh(c)
             }
             Store.putAlarm(c, next)

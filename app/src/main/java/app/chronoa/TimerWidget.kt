@@ -17,7 +17,7 @@ import android.widget.RemoteViews
  * keeps by itself (paused: the time left).
  */
 class TimerWidget : AppWidgetProvider() {
-    override fun onUpdate(c: Context, manager: AppWidgetManager, ids: IntArray) = update(c)
+    override fun onUpdate(c: Context, manager: AppWidgetManager, ids: IntArray) = update(Lang.wrap(c))
 
     companion object {
         /** Updates both widgets: the one-cell one and the wide one. */
@@ -41,7 +41,13 @@ class TimerWidget : AppWidgetProvider() {
             return manager.requestPinAppWidget(ComponentName(c, provider), null, null)
         }
 
-        private fun views(c: Context, wide: Boolean): RemoteViews {
+        /**
+         * The widget as drawn in the app's Widget tab: the real thing, with a sample alarm
+         * countdown standing still (if countdowns are on), so both sizes show what they look like.
+         */
+        fun preview(c: Context, wide: Boolean) = views(c, wide, sample = true)
+
+        private fun views(c: Context, wide: Boolean, sample: Boolean = false): RemoteViews {
             val v = RemoteViews(c.packageName, if (wide) R.layout.widget_wide else R.layout.widget_timer)
 
             val now = System.currentTimeMillis()
@@ -53,6 +59,7 @@ class TimerWidget : AppWidgetProvider() {
             // Chronometer shows `base - elapsedRealtime` when counting down. With nothing
             // counting, the widget is a clock (TextClock ticks by itself).
             val (shown, running, label) = when {
+                sample -> if (live) Triple(4 * 60_000L + 59_000L, false, R.string.alarm) else Triple(0L, false, 0)
                 live && end > 0 && (alarm == 0L || end <= alarm) -> Triple(end - now, true, R.string.widget_running)
                 live && alarm > 0 -> Triple(alarm - now, true, R.string.alarm)
                 live && left > 0 -> Triple(left, false, R.string.widget_paused)
@@ -76,7 +83,7 @@ class TimerWidget : AppWidgetProvider() {
             v.setViewVisibility(R.id.widget_logo, if (!clock && !counting) View.VISIBLE else View.GONE)
             v.setInt(R.id.widget_panel, "setImageAlpha", Store.widgetOpacity(c) * 255 / 100)
             if (wide) {
-                wide(c, v, chosen, clock, counting, shown, running, label)
+                wide(c, v, chosen, clock, counting, shown, running, label, sample)
                 return v
             }
             for (i in Theme.ALL.indices) {
@@ -96,7 +103,7 @@ class TimerWidget : AppWidgetProvider() {
                     v.setChronometer(time, SystemClock.elapsedRealtime() - shown, null, false)
                 }
                 // An alarm with a name shows its name.
-                val name = if (label == R.string.alarm) Store.upcomingLabel(c) else ""
+                val name = if (label == R.string.alarm && !sample) Store.upcomingLabel(c) else ""
                 v.setTextViewText(id("widget_label", chosen), name.ifEmpty { c.getString(label) })
             } else {
                 v.setChronometer(time, SystemClock.elapsedRealtime(), null, false)
@@ -108,7 +115,7 @@ class TimerWidget : AppWidgetProvider() {
          * The wide widget: idle, one big clock; counting down, the time on the left, a line in
          * the theme's color, and the countdown on the right (just the countdown if the clock is off).
          */
-        private fun wide(c: Context, v: RemoteViews, chosen: Int, clock: Boolean, counting: Boolean, shown: Long, running: Boolean, label: Int) {
+        private fun wide(c: Context, v: RemoteViews, chosen: Int, clock: Boolean, counting: Boolean, shown: Long, running: Boolean, label: Int, sample: Boolean) {
             fun id(name: String, i: Int) = c.resources.getIdentifier("${name}_$i", "id", c.packageName)
             v.setViewVisibility(R.id.widget_idle, if (!counting && clock) View.VISIBLE else View.GONE)
             v.setViewVisibility(R.id.widget_row, if (counting) View.VISIBLE else View.GONE)
@@ -127,7 +134,7 @@ class TimerWidget : AppWidgetProvider() {
                 } else {
                     v.setChronometer(time, SystemClock.elapsedRealtime() - shown, null, false)
                 }
-                val name = if (label == R.string.alarm) Store.upcomingLabel(c) else ""
+                val name = if (label == R.string.alarm && !sample) Store.upcomingLabel(c) else ""
                 v.setTextViewText(id("widget_wlabel", chosen), name.ifEmpty { c.getString(label) })
             } else {
                 v.setChronometer(time, SystemClock.elapsedRealtime(), null, false)
@@ -138,5 +145,5 @@ class TimerWidget : AppWidgetProvider() {
 
 /** The same widget two cells wide, with a bigger clock (see [TimerWidget]). */
 class WideWidget : AppWidgetProvider() {
-    override fun onUpdate(c: Context, manager: AppWidgetManager, ids: IntArray) = TimerWidget.update(c)
+    override fun onUpdate(c: Context, manager: AppWidgetManager, ids: IntArray) = TimerWidget.update(Lang.wrap(c))
 }

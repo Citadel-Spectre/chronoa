@@ -6,7 +6,8 @@ import android.content.Intent
 
 /** Woken by the system when an alarm, snooze or timer is due, and by the notification buttons. */
 class AlarmReceiver : BroadcastReceiver() {
-    override fun onReceive(c: Context, intent: Intent) {
+    override fun onReceive(context: Context, intent: Intent) {
+        val c = Lang.wrap(context)
         when (intent.action) {
             ACTION_STOP -> {
                 Ringer.stop(c)
@@ -32,13 +33,20 @@ class AlarmReceiver : BroadcastReceiver() {
                 val a = Store.alarms(c).firstOrNull { it.id == id } ?: return
                 if (!a.enabled) return
                 if (a.repeats) {
-                    // On to its next day; a skip that has now passed is done with. Today counts
-                    // as done for a delete-after alarm.
+                    // On to its next day; a skip that has now passed is done with. Unless it
+                    // repeats forever, today is done.
                     val today = 1 shl Scheduler.weekday(java.util.Calendar.getInstance())
-                    val next = a.copy(skip = 0, rung = if (a.deleteAfter) a.rung or today else a.rung)
-                    Store.putAlarm(c, next)
-                    // Look a minute ahead so this same minute isn't picked again.
-                    Scheduler.schedule(c, next, System.currentTimeMillis() + 60_000)
+                    val next = a.copy(skip = 0, rung = if (a.forever) a.rung else a.rung or today)
+                    if (next.allDone && !next.deleteAfter) {
+                        // Every day has rung: it turns itself off, ready to be turned on again.
+                        val off = next.copy(enabled = false, rung = 0)
+                        Store.putAlarm(c, off)
+                        Scheduler.schedule(c, off)
+                    } else {
+                        Store.putAlarm(c, next)
+                        // Look a minute ahead so this same minute isn't picked again.
+                        Scheduler.schedule(c, next, System.currentTimeMillis() + 60_000)
+                    }
                 } else {
                     Store.putAlarm(c, a.copy(enabled = false))
                 }

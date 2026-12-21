@@ -28,6 +28,8 @@ class RingService : Service() {
     private var vibrator: Vibrator? = null
     private var kind = Scheduler.KIND_ALARM
 
+    override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(Lang.wrap(base))
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

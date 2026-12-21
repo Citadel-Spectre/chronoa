@@ -17,6 +17,8 @@ import android.widget.TextView
 
 /** Snooze length, when the alarm countdown starts, and where countdowns show. */
 class SettingsActivity : Activity() {
+    override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(Lang.wrap(base))
+
     private lateinit var snoozeRow: TextView
     private lateinit var pane: ThemePane
 
@@ -32,6 +34,8 @@ class SettingsActivity : Activity() {
         updateSnoozeLimitRow()
         toggle(R.id.wake_check, Store.wakeCheck(this)) { Store.setWakeCheck(this, it) }
         findViewById<TextView>(R.id.max_ring_row).setOnClickListener { pickMaxRing() }
+        findViewById<TextView>(R.id.language_row).setOnClickListener { pickLanguage() }
+        updateLanguageRow()
         updateMaxRingRow()
         findViewById<TextView>(R.id.tone_row).setOnClickListener { pickTone() }
         updateToneRow()
@@ -62,14 +66,10 @@ class SettingsActivity : Activity() {
                 pane.refreshPreview()
             }
         }
-        findViewById<View>(R.id.add_widget).setOnClickListener { TimerWidget.requestPin(this) }
 
         listOf(R.id.vibrate, R.id.gentle, R.id.hold_dismiss, R.id.wake_check).forEach { Controls.switch(findViewById(it)) }
         Controls.switch(findViewById(R.id.status_countdown))
         Controls.switch(findViewById(R.id.widget_countdown))
-        Controls.button(findViewById(R.id.add_widget))
-        Controls.button(findViewById(R.id.add_wide_widget))
-        findViewById<View>(R.id.add_wide_widget).setOnClickListener { TimerWidget.requestPin(this, wide = true) }
         Controls.check(findViewById(R.id.lead_5), round = true)
         Controls.check(findViewById(R.id.lead_10), round = true)
         Glow.apply(findViewById<View>(android.R.id.content))
@@ -127,16 +127,6 @@ class SettingsActivity : Activity() {
         findViewById<View>(R.id.tab_theme).alpha = if (theme) 1f else 0.45f
     }
 
-    override fun onResume() {
-        super.onResume()
-        // Offered wherever the launcher supports it. (Launchers can keep stale widget ids
-        // around, so "is one placed already" can't be told reliably.)
-        val canPin = Build.VERSION.SDK_INT >= 26 &&
-            android.appwidget.AppWidgetManager.getInstance(this).isRequestPinAppWidgetSupported
-        findViewById<View>(R.id.add_widget).visibility = if (canPin) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.add_wide_widget).visibility = if (canPin) View.VISIBLE else View.GONE
-    }
-
     private fun toggle(id: Int, on: Boolean, set: (Boolean) -> Unit) {
         findViewById<Switch>(id).apply {
             isChecked = on
@@ -165,6 +155,36 @@ class SettingsActivity : Activity() {
             .setPositiveButton(R.string.ok) { _, _ ->
                 Store.setSnoozeLimit(this, steps[dial.value])
                 updateSnoozeLimitRow()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+            .also { Glow.apply(it) }
+    }
+
+    private fun languageName(code: String) = when (code) {
+        "en" -> "English"
+        "sv" -> "Svenska"
+        else -> getString(R.string.language_phone)
+    }
+
+    private fun updateLanguageRow() {
+        findViewById<TextView>(R.id.language_row).text = getString(R.string.language_row, languageName(Store.language(this)))
+    }
+
+    /** Phone language, English or Svenska; the app, widgets and notifications switch at once. */
+    private fun pickLanguage() {
+        val now = Lang.CODES.indexOf(Store.language(this)).coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.language)
+            .setSingleChoiceItems(Lang.CODES.map(::languageName).toTypedArray(), now) { d, i ->
+                d.dismiss()
+                if (i == now) return@setSingleChoiceItems
+                Store.setLanguage(this, Lang.CODES[i])
+                val c = Lang.wrap(applicationContext)
+                TimerWidget.update(c)
+                Upcoming.refresh(c)
+                Timer.show(c)
+                recreate()
             }
             .setNegativeButton(R.string.cancel, null)
             .show()

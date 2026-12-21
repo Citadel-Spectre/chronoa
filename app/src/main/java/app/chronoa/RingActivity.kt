@@ -15,6 +15,8 @@ import android.view.WindowManager
  * way, answering stops the ringing and drops straight back to whatever was on screen before.
  */
 class RingActivity : Activity() {
+    override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(Lang.wrap(base))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 27) {

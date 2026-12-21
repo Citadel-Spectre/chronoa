@@ -6,10 +6,11 @@ import java.net.URLDecoder
 import java.net.URLEncoder
 
 /**
- * One alarm. [days] is a bit set of the weekdays it repeats on, Monday = bit 0 to Sunday =
- * bit 6; 0 means it rings once. [skip] is the time of one coming ring to leave out (0: none).
- * With [deleteAfter], it goes away once done: a one-time alarm after it rings, a repeating one
- * once each of its days has rung (or been skipped) — [rung] tracks those days.
+ * One alarm. [days] is a bit set of the weekdays it rings on, Monday = bit 0 to Sunday = bit 6;
+ * 0 means it rings once. [skip] is the time of one coming ring to leave out (0: none).
+ * With [forever] (∞) it rings on its days every week until turned off. Otherwise it's done once
+ * each of its days has rung (or been skipped), or after its one ring: then it turns itself off,
+ * or with [deleteAfter] (▶✕) goes away. [rung] tracks the days done.
  */
 data class Alarm(
     val id: Int,
@@ -23,9 +24,10 @@ data class Alarm(
     val rung: Int = 0,
     /** This alarm's own sound, or "" to use the one in settings. */
     val tone: String = "",
+    val forever: Boolean = false,
 ) {
-    /** A repeating delete-after alarm whose days have all been done. */
-    val allDone get() = repeats && days and rung == days
+    /** An alarm with days, not ∞, whose days have all been done. */
+    val allDone get() = repeats && !forever && days and rung == days
 
     val repeats get() = days != 0
 
@@ -45,22 +47,24 @@ object Store {
             .mapNotNull(::parse)
             .sortedBy { it.hour * 60 + it.minute }
 
-    // Each alarm is "id,hour,minute,on,days,skip,deleteAfter,rung,label,tone" with label and
-    // tone URL-encoded. Older versions stored the same without the tone, or
+    // Each alarm is "id,hour,minute,on,days,skip,deleteAfter,rung,label,tone,forever" with label
+    // and tone URL-encoded. Older versions stored the same without forever, or without the tone, or
     // "id,hour,minute,on,days,skip,label", or first of all "id,hour,minute,on,daily"; a daily one
     // of those now repeats every day.
     private fun parse(s: String): Alarm? {
         val p = s.split(',')
         return try {
             when (p.size) {
-                5 -> Alarm(p[0].toInt(), p[1].toInt(), p[2].toInt(), p[3] == "1", if (p[4] == "1") Alarm.EVERY_DAY else 0)
+                5 -> Alarm(p[0].toInt(), p[1].toInt(), p[2].toInt(), p[3] == "1", if (p[4] == "1") Alarm.EVERY_DAY else 0, forever = p[4] == "1")
                 7 -> Alarm(
                     p[0].toInt(), p[1].toInt(), p[2].toInt(), p[3] == "1", p[4].toInt(), p[6].let { URLDecoder.decode(it, "UTF-8") },
-                    p[5].toLong(),
+                    p[5].toLong(), forever = p[4] != "0",
                 )
-                9, 10 -> Alarm(
+                9, 10, 11 -> Alarm(
                     p[0].toInt(), p[1].toInt(), p[2].toInt(), p[3] == "1", p[4].toInt(), URLDecoder.decode(p[8], "UTF-8"),
-                    p[5].toLong(), p[6] == "1", p[7].toInt(), if (p.size == 10) URLDecoder.decode(p[9], "UTF-8") else "",
+                    p[5].toLong(), p[6] == "1", p[7].toInt(), if (p.size >= 10) URLDecoder.decode(p[9], "UTF-8") else "",
+                    // Before ∞ existed, an alarm with days repeated unless it was delete-after.
+                    if (p.size == 11) p[10] == "1" else p[4] != "0" && p[6] != "1",
                 )
                 else -> null
             }
@@ -73,7 +77,7 @@ object Store {
         val s = alarms.joinToString(";") {
             "${it.id},${it.hour},${it.minute},${if (it.enabled) 1 else 0},${it.days},${it.skip}," +
                 "${if (it.deleteAfter) 1 else 0},${it.rung}," + URLEncoder.encode(it.label, "UTF-8") + "," +
-                URLEncoder.encode(it.tone, "UTF-8")
+                URLEncoder.encode(it.tone, "UTF-8") + "," + (if (it.forever) 1 else 0)
         }
         prefs(c).edit().putString("alarms", s).apply()
     }
@@ -88,6 +92,11 @@ object Store {
         p.edit().putInt("next_id", id + 1).apply()
         return id
     }
+
+    /** The app's language: "" follows the phone, else "en" or "sv". */
+    fun language(c: Context) = prefs(c).getString("language", "").orEmpty()
+
+    fun setLanguage(c: Context, code: String) = prefs(c).edit().putString("language", code).commit()
 
     /** Wall-clock time the running timer ends, or 0 when it isn't running. */
     fun timerEnd(c: Context) = prefs(c).getLong("timer_end", 0L)

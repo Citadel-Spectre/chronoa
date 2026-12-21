@@ -99,25 +99,6 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical" />
-
-        <Button
-            android:id="@+id/add_widget"
-            android:layout_width="200dp"
-            android:layout_height="60dp"
-            android:layout_gravity="center_horizontal"
-            android:layout_marginTop="24dp"
-            android:layout_marginBottom="4dp"
-            android:text="@string/add_widget"
-            android:visibility="gone" />
-        <Button
-            android:id="@+id/add_wide_widget"
-            android:layout_width="260dp"
-            android:layout_height="60dp"
-            android:layout_gravity="center_horizontal"
-            android:layout_marginTop="4dp"
-            android:layout_marginBottom="4dp"
-            android:text="@string/add_wide_widget"
-            android:visibility="gone" />
         </LinearLayout>
     </ScrollView>
 
@@ -243,6 +224,11 @@
             android:tag="hint"
             android:visibility="gone"
             android:text="@string/status_countdown_hint" />
+
+        <TextView
+            android:id="@+id/language_row"
+            style="@style/SettingRow"
+            android:background="?android:attr/selectableItemBackground" />
 
     </LinearLayout>
     </ScrollView>

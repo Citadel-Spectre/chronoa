@@ -1,73 +1,80 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- One alarm: a line above (first row only) and below; the time with its label up beside it,
+     then ∞ or ▶✕ over the day letters, and the on/off switch. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="?android:attr/selectableItemBackground"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
-    android:paddingStart="24dp"
-    android:paddingTop="8dp"
-    android:paddingEnd="16dp"
-    android:paddingBottom="8dp">
+    android:orientation="vertical">
 
-    <!-- Time, then label / delete note, then Skip once. -->
-    <LinearLayout
-        android:layout_width="0dp"
+    <View
+        android:id="@+id/line_top"
+        android:layout_width="match_parent"
+        android:layout_height="2dp" />
+
+    <!-- The name can run on up to the symbol, over the day letters' side, since those sit lower. -->
+    <RelativeLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:orientation="vertical">
+        android:background="?android:attr/selectableItemBackground"
+        android:paddingStart="20dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="6dp">
 
         <TextView
             android:id="@+id/time"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_alignParentStart="true"
+            android:layout_centerVertical="true"
             android:fontFeatureSettings="tnum"
             android:textColor="@color/text"
-            android:textSize="40sp" />
-
-        <TextView
-            android:id="@+id/details"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:maxLines="2"
-            android:textColor="@color/text"
-            android:textSize="14sp" />
-
-        <Button
-            android:id="@+id/skip"
-            android:layout_width="140dp"
-            android:layout_height="38dp"
-            android:layout_marginTop="4dp"
-            android:text="@string/skip_once" />
-    </LinearLayout>
-
-    <!-- Repeated, with the days it rings right under it. -->
-    <LinearLayout
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginEnd="12dp"
-        android:gravity="center_horizontal"
-        android:orientation="vertical">
+            android:textSize="44sp" />
 
         <CheckBox
-            android:id="@+id/daily"
+            android:id="@+id/enabled"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/repeated" />
+            android:layout_alignParentEnd="true"
+            android:layout_centerVertical="true"
+            android:contentDescription="@string/alarm_on" />
 
-        <TextView
+        <LinearLayout
             android:id="@+id/days"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:maxWidth="150dp"
-            android:gravity="center"
-            android:maxLines="2"
-            android:textColor="@color/text"
-            android:textSize="14sp" />
-    </LinearLayout>
+            android:layout_alignBottom="@id/time"
+            android:layout_marginEnd="8dp"
+            android:layout_marginBottom="4dp"
+            android:layout_toStartOf="@id/enabled" />
 
-    <Switch
-        android:id="@+id/enabled"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content" />
+        <!-- ∞ or ▶✕, lined up with the right end of the days. -->
+        <ImageView
+            android:id="@+id/mode"
+            android:layout_width="28dp"
+            android:layout_height="26dp"
+            android:layout_above="@id/days"
+            android:layout_alignEnd="@id/days"
+            android:importantForAccessibility="no" />
+
+        <TextView
+            android:id="@+id/label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignTop="@id/time"
+            android:layout_marginStart="4dp"
+            android:layout_marginTop="10dp"
+            android:layout_marginEnd="4dp"
+            android:layout_toStartOf="@id/mode"
+            android:layout_toEndOf="@id/time"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/text"
+            android:textSize="18sp" />
+    </RelativeLayout>
+
+    <View
+        android:id="@+id/line_bottom"
+        android:layout_width="match_parent"
+        android:layout_height="2dp" />
 </LinearLayout>
