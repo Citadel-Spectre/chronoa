@@ -29,13 +29,20 @@ object Controls {
         b.background = DomeDrawable(b.context)
         b.stateListAnimator = null
         val dp = b.resources.displayMetrics.density
-        b.setPadding((10 * dp).toInt(), (10 * dp).toInt(), (10 * dp).toInt(), (14 * dp).toInt())
+        b.setPadding((14 * dp).toInt(), (10 * dp).toInt(), (14 * dp).toInt(), (10 * dp).toInt())
         b.textSize = 26f
         // One line always: longer words like RESUME shrink a little to fit.
         b.maxLines = 1
         if (android.os.Build.VERSION.SDK_INT >= 26) {
             b.setAutoSizeTextTypeUniformWithConfiguration(10, 26, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
         }
+    }
+
+    /** A keypad key: a neon outline round the glowing digit. */
+    fun key(b: Button) {
+        b.background = DomeDrawable(b.context)
+        b.stateListAnimator = null
+        b.setPadding(0, 0, 0, 0)
     }
 
     /**
@@ -96,6 +103,7 @@ private abstract class StateDrawable(context: Context) : Drawable() {
     protected var pressed = false
     protected var checked = false
     protected var enabled = true
+    protected val burst = Burst { invalidateSelf() }
 
     override fun isStateful() = true
 
@@ -106,6 +114,7 @@ private abstract class StateDrawable(context: Context) : Drawable() {
         val e = android.R.attr.state_enabled in state
         val changed = p != pressed || c != checked || e != enabled
         pressed = p
+        burst.press(p)
         checked = c
         enabled = e
         if (changed) invalidateSelf()
@@ -119,12 +128,19 @@ private abstract class StateDrawable(context: Context) : Drawable() {
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
-/** A glowing symbol centred on a domed button's face (see [DomeDrawable] for its insets). */
+/**
+ * Where a button's neon outline and its domed face go inside [bounds]: the outline just inside
+ * the edge, leaving room for its glow, and the face a little further in.
+ */
+private fun outlineRect(bounds: android.graphics.Rect, dp: Float) = RectF(bounds).apply { inset(5 * dp, 5 * dp) }
+
+private fun faceRect(bounds: android.graphics.Rect, dp: Float) = outlineRect(bounds, dp).apply { inset(3 * dp, 3 * dp) }
+
+/** A glowing symbol centred on a domed button's face (see [faceRect]). */
 private class SymbolDrawable(context: Context, private val symbol: String, private val toggle: Boolean) : StateDrawable(context) {
     override fun draw(canvas: Canvas) {
-        val face = RectF(bounds).apply { inset(4 * dp, 3 * dp); bottom -= 3 * dp }
-        val down = pressed || (toggle && checked)
-        val cy = face.centerY() + if (down) 1.5f * dp else 0f
+        val face = faceRect(bounds, dp)
+        val cy = face.centerY()
         val size = minOf(face.width(), face.height()) * 0.42f
         val state = when {
             !enabled -> Symbols.DIM
@@ -182,7 +198,7 @@ object Symbols {
             paint.strokeWidth = width
             paint.strokeCap = Paint.Cap.ROUND
             paint.strokeJoin = Paint.Join.ROUND
-            paint.color = if (lit) color else (color and 0x00FFFFFF) or 0x4C000000
+            paint.color = if (lit) color else Glow.muted(color)
             if (lit) paint.setShadowLayer(5 * dp, 0f, 0f, glowColor)
         }
         // Each shape is drawn in units of [size] around (0, 0), then moved into place.
@@ -248,15 +264,97 @@ object Symbols {
     }
 }
 
-/** A domed grey button face; the button's own glowing text sits on top. */
+/**
+ * A button drawn as just a neon outline in the theme color, the clean digital look; its glowing
+ * text or symbol sits inside. Pressed, it fills with a faint glow. Disabled, or a toggle key
+ * that's off, it's a muted outline; a toggle key that's on keeps the faint glow.
+ */
 private class DomeDrawable(context: Context, private val toggle: Boolean = false) : StateDrawable(context) {
     override fun draw(canvas: Canvas) {
-        // Leave room around the face for the cast shadow.
-        val r = RectF(bounds).apply { inset(4 * dp, 3 * dp); bottom -= 3 * dp }
-        // A toggle key is darker while off, and stays pressed in while on.
-        val dark = !enabled || (toggle && !checked)
-        val base = if (dark) Dome.shade(Controls.PLASTIC, 0.7f) else Controls.PLASTIC
-        Dome.draw(canvas, r, base, pressed || !enabled || (toggle && checked), dp, radius = minOf(18 * dp, r.height() * 0.4f))
+        val lit = enabled && (!toggle || checked)
+        val r = outlineRect(bounds, dp)
+        val radius = minOf(16 * dp, r.height() * 0.32f)
+        if (enabled && toggle && checked) {
+            paint.reset()
+            paint.isAntiAlias = true
+            paint.style = Paint.Style.FILL
+            paint.color = Color.argb(40, Color.red(glow), Color.green(glow), Color.blue(glow))
+            canvas.drawRoundRect(r, radius, radius, paint)
+        }
+        if (enabled) burst.draw(canvas, Path().apply { addRoundRect(r, radius, radius, Path.Direction.CW) }, r, glow, glowCore, paint)
+        Neon.outline(canvas, r, radius, lit, glowCore, glow, dp, paint)
+    }
+}
+
+/**
+ * The light that fills a button when it's pressed: it bursts out from the centre to the edges
+ * in a moment, its bright front leading, holds while the finger is down, and fades when it's
+ * let go. [redraw] is asked for the next frame while it moves.
+ */
+class Burst(private val redraw: () -> Unit) {
+    private var downAt = 0L
+    private var upAt = 0L
+    private var down = false
+
+    fun press(p: Boolean) {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (p && !down) {
+            downAt = now
+            upAt = 0L
+        } else if (!p && down) {
+            upAt = now
+        }
+        down = p
+        redraw()
+    }
+
+    /** Draws the light inside [shape], whose bounds are [r]. */
+    fun draw(canvas: Canvas, shape: Path, r: RectF, glow: Int, core: Int, paint: Paint, strength: Float = 1f) {
+        if (downAt == 0L) return
+        val now = android.os.SystemClock.uptimeMillis()
+        val t = ((now - downAt).toFloat() / SPREAD_MS).coerceIn(0f, 1f)
+        val fade = if (down || upAt == 0L) 1f else 1f - ((now - maxOf(upAt, downAt + SPREAD_MS / 2)).toFloat() / FADE_MS).coerceIn(0f, 1f)
+        if (fade <= 0f) {
+            downAt = 0L
+            return
+        }
+        val grow = 1f - (1f - t) * (1f - t) * (1f - t) // fast out, easing in to the edges
+        val reach = Math.hypot(r.width() / 2.0, r.height() / 2.0).toFloat()
+        val radius = maxOf(1f, reach * grow)
+        fun c(color: Int, a: Float) = Color.argb((a * fade * strength * 255).toInt().coerceIn(0, 255), Color.red(color), Color.green(color), Color.blue(color))
+        paint.reset()
+        paint.isAntiAlias = true
+        paint.style = Paint.Style.FILL
+        paint.shader = android.graphics.RadialGradient(
+            r.centerX(), r.centerY(), radius,
+            intArrayOf(c(glow, 0.22f), c(glow, 0.30f), c(core, 0.55f), c(glow, 0f)),
+            floatArrayOf(0f, 0.8f, 0.94f, 1f), Shader.TileMode.CLAMP,
+        )
+        canvas.save()
+        canvas.clipPath(shape)
+        canvas.drawCircle(r.centerX(), r.centerY(), radius, paint)
+        canvas.restore()
+        paint.shader = null
+        if (t < 1f || fade < 1f) redraw()
+    }
+
+    companion object {
+        private const val SPREAD_MS = 220L
+        private const val FADE_MS = 260L
+    }
+}
+
+/** The glowing neon line around buttons: lit in the theme color, or muted when off. */
+object Neon {
+    fun outline(canvas: Canvas, r: RectF, radius: Float, lit: Boolean, core: Int, glow: Int, dp: Float, paint: Paint) {
+        paint.reset()
+        paint.isAntiAlias = true
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2.4f * dp
+        paint.color = if (lit) core else Glow.muted(core)
+        if (lit) paint.setShadowLayer(5 * dp, 0f, 0f, glow)
+        canvas.drawRoundRect(r, radius, radius, paint)
+        paint.clearShadowLayer()
     }
 }
 
@@ -305,7 +403,7 @@ private class CheckDrawable(context: Context, private val round: Boolean) : Stat
     }
 }
 
-/** [Controls.light]: a ring, and inside it a domed button whose centre glows when on. */
+/** [Controls.light]: a neon ring with a glowing dot in the middle when on, empty when off. */
 private class LightDrawable(context: Context) : StateDrawable(context) {
     private val size = (44 * dp).toInt()
 
@@ -315,32 +413,22 @@ private class LightDrawable(context: Context) : StateDrawable(context) {
     override fun draw(canvas: Canvas) {
         val cx = bounds.exactCenterX()
         val cy = bounds.exactCenterY()
-        val outer = minOf(bounds.width(), bounds.height()) / 2f - 4 * dp
-        val dim = Color.rgb(78, 81, 89)
-        // The ring.
+        val outer = minOf(bounds.width(), bounds.height()) / 2f - 5 * dp
         paint.reset()
         paint.isAntiAlias = true
+        burst.draw(canvas, Path().apply { addCircle(cx, cy, outer, Path.Direction.CW) }, RectF(cx - outer, cy - outer, cx + outer, cy + outer), glow, glowCore, paint)
+        paint.reset()
+        paint.isAntiAlias = true
+        // The ring.
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 2.6f * dp
-        paint.color = if (checked) glowCore else dim
+        paint.strokeWidth = 2.4f * dp
+        paint.color = if (checked) glowCore else Glow.muted(glowCore)
         if (checked) paint.setShadowLayer(5 * dp, 0f, 0f, glow)
         canvas.drawCircle(cx, cy, outer, paint)
-        paint.clearShadowLayer()
-        // The button inside, pressed in while on.
-        val r = outer - 5 * dp
-        val face = RectF(cx - r, cy - r, cx + r, cy + r)
-        Dome.draw(canvas, face, Controls.PLASTIC, checked || pressed, dp, radius = r, castShadow = false)
-        if (!checked) return
-        // Lit from inside.
+        if (!checked) return paint.clearShadowLayer()
+        // The light.
         paint.style = Paint.Style.FILL
-        paint.shader = RadialGradient(
-            cx, cy, r,
-            intArrayOf(glowCore, glowCore, Color.argb(0, Color.red(glow), Color.green(glow), Color.blue(glow))),
-            floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP,
-        )
-        paint.setShadowLayer(6 * dp, 0f, 0f, glow)
-        canvas.drawCircle(cx, cy, r * 0.82f, paint)
-        paint.shader = null
+        canvas.drawCircle(cx, cy, outer * 0.5f, paint)
         paint.clearShadowLayer()
     }
 }

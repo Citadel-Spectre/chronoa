@@ -126,9 +126,9 @@
             android:format24Hour="HH:mm"
             android:gravity="center"
             android:maxLines="1"
-            android:shadowColor="#FF0078FF"
+            android:shadowColor="#FF1E78FF"
             android:shadowRadius="10"
-            android:textColor="#FF5AAAFF"
+            android:textColor="#FF2884FF"
             android:visibility="gone"
             android:textSize="14sp" />
 
@@ -140,9 +140,9 @@
             android:fontFamily="sans-serif-medium"
             android:gravity="center"
             android:maxLines="1"
-            android:shadowColor="#FF0078FF"
+            android:shadowColor="#FF1E78FF"
             android:shadowRadius="6"
-            android:textColor="#FF5AAAFF"
+            android:textColor="#FF2884FF"
             android:visibility="gone"
             android:textSize="11sp" />
 
@@ -153,9 +153,9 @@
             android:alpha="0.8"
             android:fontFamily="sans-serif-medium"
             android:maxLines="1"
-            android:shadowColor="#FF0078FF"
+            android:shadowColor="#FF1E78FF"
             android:shadowRadius="4"
-            android:textColor="#FF5AAAFF"
+            android:textColor="#FF2884FF"
             android:textSize="8sp"
             android:visibility="gone" />
         <TextClock

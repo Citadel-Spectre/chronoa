@@ -95,7 +95,12 @@ class MainActivity : Activity() {
         val list = findViewById<ListView>(R.id.alarm_list)
         list.adapter = adapter
         list.emptyView = findViewById(R.id.empty)
+        list.setOnDragListener { _, e -> dragAlarm(list, e) }
         findViewById<View>(R.id.add_alarm).setOnClickListener { pickTime(null) }
+        findViewById<ImageButton>(R.id.info).setOnClickListener {
+            Store.setShowHints(this, !Store.showHints(this))
+            showHints()
+        }
         themeShown = Store.theme(this)
         langShown = Store.language(this)
         findViewById<View>(R.id.glow_line).setBackgroundColor((Theme.glow(this) and 0x00FFFFFF) or 0x55000000)
@@ -171,6 +176,26 @@ class MainActivity : Activity() {
         tabTimer.alpha = if (tab == 1) 1f else 0.45f
         tabStopwatch.alpha = if (tab == TAB_STOPWATCH) 1f else 0.45f
         if (tab == TAB_STOPWATCH) stopwatch.resume() else stopwatch.pause()
+        showHints()
+    }
+
+    /**
+     * The explanations on the alarm tab and in the alarm editor, shown or hidden by the (i)
+     * button (the same switch as in settings), which is lit while they're shown.
+     */
+    private fun showHints() {
+        val on = Store.showHints(this)
+        fun walk(v: View) {
+            if (v.tag == "hint") v.visibility = if (on) View.VISIBLE else View.GONE
+            if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        walk(alarmPane)
+        walk(alarmEntry)
+        findViewById<ImageButton>(R.id.info).apply {
+            visibility = if (Store.tab(this@MainActivity) == 0) View.VISIBLE else View.INVISIBLE
+            imageTintList = android.content.res.ColorStateList.valueOf(Theme.core(this@MainActivity))
+            alpha = if (on) 1f else 0.5f
+        }
     }
 
     companion object {
@@ -179,7 +204,6 @@ class MainActivity : Activity() {
         private const val FIGURE_SPACE = '\u2007'
         private const val REQ_TONE = 1
         /** Greyed-out day letters. */
-        private val DIM_GREY = Color.rgb(78, 81, 89)
     }
 
     // Alarms
@@ -251,16 +275,20 @@ class MainActivity : Activity() {
         // Until something is typed, an existing alarm keeps its time and a new one can't be saved.
         var entered: List<Int>? = null
         val keypad = Keypad(this, 4, keepZeros = true) { digits ->
-            val (h, m) = Keypad.split(digits, 4)
-            entered = if (digits.isEmpty()) null else listOf(h, m)
-            // A new alarm starts as just the colon; typed digits fill in from the right, so
-            // 0 0 0 0 is midnight. Editing shows the alarm's current time, faded, until typing.
+            // A time of day is typed left to right, as it's read: 0 7 3 0 is 07:30, and it's
+            // complete at four digits. A new alarm starts as just the colon. Editing shows the
+            // alarm's current time, faded, until typing.
+            val full = digits.padEnd(4, '0')
+            val h = full.take(2).toInt()
+            val m = full.drop(2).toInt()
+            val complete = digits.length == 4 && h <= 23 && m <= 59
+            entered = if (complete) listOf(h, m) else null
             display.text = when {
                 digits.isEmpty() && existing != null -> formatTime(existing.hour, existing.minute)
-                else -> digits.padStart(4, FIGURE_SPACE).let { "${it.take(2)}:${it.drop(2)}" }
+                else -> digits.padEnd(4, FIGURE_SPACE).let { "${it.take(2)}:${it.drop(2)}" }
             }
             display.alpha = if (digits.isEmpty() && existing != null) 0.4f else 1f
-            ok.isEnabled = if (digits.isEmpty()) existing != null else h <= 23 && m <= 59
+            ok.isEnabled = if (digits.isEmpty()) existing != null else complete
             reset.isEnabled = digits.isNotEmpty()
         }
         keypad.setPadding((32 * dp).toInt(), 0, (32 * dp).toInt(), 0)
@@ -315,6 +343,14 @@ class MainActivity : Activity() {
             })
             addView(keypad, full())
             addView(buttons, full().apply { topMargin = (8 * dp).toInt() })
+            addView(TextView(this@MainActivity).apply {
+                setText(R.string.alarm_edit_hint)
+                textSize = 12f
+                alpha = 0.6f
+                tag = "hint"
+                setPadding((16 * dp).toInt(), (10 * dp).toInt(), (16 * dp).toInt(), 0)
+                Glow.style(this)
+            }, full())
         }
         // ▶✕ and ∞ bottom left, the sound key bottom right.
         val bottom = LinearLayout(this).apply {
@@ -338,6 +374,7 @@ class MainActivity : Activity() {
         content.requestFocus()
         alarmEntry.removeAllViews()
         alarmEntry.addView(page)
+        showHints()
         alarmEntry.visibility = View.VISIBLE
         alarmPane.visibility = View.GONE
     }
@@ -434,14 +471,14 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Lights the letters of the days in [days]; the rest are greyed out. */
+    /** Lights the letters of the days in [days]; the rest are muted. */
     private fun showDays(row: LinearLayout, days: Int, on: Boolean) {
         for (i in 0..6) {
             val t = row.getChildAt(i) as TextView
             if (on && days and (1 shl i) != 0) {
                 Glow.style(t)
             } else {
-                t.setTextColor(DIM_GREY)
+                t.setTextColor(Glow.muted(Theme.core(this)))
                 t.setShadowLayer(0f, 0f, 0f, 0)
             }
         }
@@ -476,6 +513,65 @@ class MainActivity : Activity() {
             .setNegativeButton(R.string.cancel, null)
             .show()
             .also { Glow.apply(it) }
+    }
+
+    // Dragging alarms into order
+
+    /** The alarm being dragged, or 0. */
+    private var dragging = 0
+    private var dragFrom = 0
+
+    private fun startDrag(row: View, a: Alarm) {
+        dragging = a.id
+        dragFrom = adapter.items.indexOfFirst { it.id == a.id }
+        val shadow = View.DragShadowBuilder(row)
+        val started = if (android.os.Build.VERSION.SDK_INT >= 24) {
+            row.startDragAndDrop(null, shadow, a.id, 0)
+        } else {
+            @Suppress("DEPRECATION")
+            row.startDrag(null, shadow, a.id, 0)
+        }
+        if (!started) {
+            dragging = 0
+            confirmDelete(a)
+            return
+        }
+        row.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        adapter.notifyDataSetChanged()
+    }
+
+    /** Moves the dragged alarm to the row under the finger as it goes, then saves the order. */
+    private fun dragAlarm(list: ListView, e: android.view.DragEvent): Boolean {
+        if (dragging == 0) return false
+        when (e.action) {
+            android.view.DragEvent.ACTION_DRAG_LOCATION -> {
+                val to = list.pointToPosition(e.x.toInt(), e.y.toInt())
+                val from = adapter.items.indexOfFirst { it.id == dragging }
+                if (to != ListView.INVALID_POSITION && to != from && from >= 0) {
+                    adapter.items = adapter.items.toMutableList().apply { add(to, removeAt(from)) }
+                    adapter.notifyDataSetChanged()
+                }
+                // Near the top or bottom edge, scroll to reach alarms out of sight.
+                val edge = 64 * resources.displayMetrics.density
+                when {
+                    e.y < edge -> list.smoothScrollBy(-(edge - e.y).toInt(), 50)
+                    e.y > list.height - edge -> list.smoothScrollBy((e.y - list.height + edge).toInt(), 50)
+                }
+            }
+            android.view.DragEvent.ACTION_DRAG_ENDED -> {
+                val id = dragging
+                dragging = 0
+                val to = adapter.items.indexOfFirst { it.id == id }
+                if (to == dragFrom) {
+                    adapter.notifyDataSetChanged()
+                    adapter.items.firstOrNull { it.id == id }?.let { confirmDelete(it) }
+                } else {
+                    Store.orderAlarms(this, adapter.items.map { it.id })
+                    refreshAlarms()
+                }
+            }
+        }
+        return true
     }
 
     private fun formatTime(hour: Int, minute: Int) = Keypad.format(listOf(hour, minute))
@@ -527,7 +623,9 @@ class MainActivity : Activity() {
             // Only one line between two alarms: the first one also gets one on top.
             v.findViewById<View>(R.id.line_top).visibility = if (position == 0) View.VISIBLE else View.GONE
             v.setOnClickListener { pickTime(a) }
-            v.setOnLongClickListener { confirmDelete(a); true }
+            // Long-press picks the alarm up to drag it; let go without moving it to delete it.
+            v.setOnLongClickListener { startDrag(v, a); true }
+            v.alpha = if (a.id == dragging) 0f else 1f
 
             // Clear listeners before setting state so recycled rows don't fire for the wrong alarm.
             val enabled = v.findViewById<CheckBox>(R.id.enabled)

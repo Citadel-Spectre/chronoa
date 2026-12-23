@@ -15,19 +15,11 @@
     <!-- Måndag till söndag. -->
     <string name="day_letters">MTOTFLS</string>
     <string name="alarm_on">På</string>
+    <string name="lead_row">Nedräkning före alarm: %1$d min före</string>
+    <string name="lead_title">Nedräkning före alarm (minuter före)</string>
     <string name="language">Språk</string>
     <string name="language_row">Språk: %1$s</string>
     <string name="language_phone">Telefonens språk</string>
-    <string-array name="theme_names">
-        <item>Snö</item>
-        <item>Neonblå</item>
-        <item>Isblå</item>
-        <item>Kunglig</item>
-        <item>Karmosin</item>
-        <item>Nixie</item>
-        <item>Cyberpunk</item>
-        <item>Matrix</item>
-    </string-array>
     <string name="ok">OK</string>
     <string name="cancel">Avbryt</string>
     <string name="label_hint">Namn (valfritt)</string>
@@ -72,6 +64,8 @@
     <string name="widget">Widget</string>
     <string name="widget_clock_show">Klocka</string>
     <string name="widget_clock_show_hint">När det inte finns något att visa visar widgeten Chronoa-loggan</string>
+    <string name="alarm_list_hint">Tryck på ett alarm för att ändra det. Håll inne ett alarm för att lyfta det och dra det till en ny plats i listan. Håll inne och släpp utan att flytta för att ta bort det.</string>
+    <string name="alarm_edit_hint">Skriv tiden från vänster; tryck på bokstäverna för att välja dagar.\n▶✕ Ringer en gång varje vald dag (eller bara en gång), tas sedan bort.\n∞ Ringer varje vecka på valda dagar, eller varje dag om inga är valda.\nIngen av dem: som ▶✕, men stängs av i stället för att tas bort.</string>
     <string name="show_explanations">Visa förklaringar</string>
     <string name="widget_opacity">Täckning: %1$d%%</string>
     <string name="max_ring_row">Sluta ringa efter: %1$d min</string>
@@ -89,9 +83,6 @@
     <string name="gentle_wake_hint">Alarmen börjar tyst och blir starkare under 30 sekunder</string>
     <string name="hold_dismiss">Håll för att stänga av</string>
     <string name="hold_dismiss_hint">Stäng av kräver ett tryck på en sekund, så ett råkat tryck inte stoppar alarmet</string>
-    <string name="alarm_lead">Nedräkning före alarm börjar</string>
-    <string name="lead_5">5 min före</string>
-    <string name="lead_10">10 min före</string>
     <string name="status_countdown_hint">Timrar medan de går, alarm strax innan de ringer</string>
     <string name="widget_countdown_hint">När den är av visar widgeten bara tiden</string>
     <string name="timer_ends_at">Slutar %1$s</string>

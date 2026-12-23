@@ -184,35 +184,6 @@
             android:visibility="gone"
             android:text="@string/hold_dismiss_hint" />
 
-        <TextView
-            style="@style/SettingRow"
-            android:paddingBottom="4dp"
-            android:text="@string/alarm_lead" />
-
-        <RadioGroup
-            android:id="@+id/alarm_lead"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:paddingStart="24dp"
-            android:paddingEnd="24dp"
-            android:paddingBottom="8dp">
-
-            <RadioButton
-                android:id="@+id/lead_5"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/lead_5" />
-
-            <RadioButton
-                android:id="@+id/lead_10"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/lead_10" />
-        </RadioGroup>
-
         <Switch
             android:id="@+id/status_countdown"
             style="@style/SettingRow"
@@ -224,6 +195,11 @@
             android:tag="hint"
             android:visibility="gone"
             android:text="@string/status_countdown_hint" />
+
+        <TextView
+            android:id="@+id/lead_row"
+            style="@style/SettingRow"
+            android:background="?android:attr/selectableItemBackground" />
 
         <TextView
             android:id="@+id/language_row"

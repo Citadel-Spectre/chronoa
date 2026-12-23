@@ -1,6 +1,7 @@
 # Chronoa
 
-An alarm clock, timer and stopwatch for Android with a glowing, retro-tech look. Built with
+An alarm clock, timer and stopwatch for Android with a glowing neon look: every button is a
+clean neon outline that lights up from the centre when pressed. Built with
 only the Android framework and the Kotlin standard library: no other libraries, no internet,
 no accounts, no tracking.
 
@@ -8,11 +9,14 @@ no accounts, no tracking.
 
 ## Features
 
-- **Alarms:** pick the days by tapping their letters, then ∞ to repeat every week, ▶✕ to
-  delete the alarm once it's done, or neither to have it turn itself off. Optional name, own
-  sound per alarm, a round light-up on/off button, and a 5 or 10 minute countdown before each
-  alarm in the status bar and widget, where the next ring can also be skipped.
-- **Ringing:** a full-screen green Dismiss / red Snooze screen that takes over the phone, also
+- **Alarms:** type the time left to right, pick the days by tapping their letters, then ∞ to
+  repeat every week, ▶✕ to delete the alarm once it's done, or neither to have it turn itself
+  off. Optional name, own sound per alarm, and a round light-up on/off button. Press and hold
+  an alarm to drag it into your own order. A countdown (5 to 60 minutes before each alarm) shows
+  in the status bar and widget, where the next ring can also be skipped. The (i) button explains
+  it all on screen.
+- **Ringing:** a full-screen screen with the alarm's name, the time, and big green Dismiss /
+  purple Snooze buttons that takes over the phone, also
   over the lock screen. Optional gentle wake-up (volume rises over 30 s), hold to dismiss,
   a wake-up check (solve a sum to dismiss), a snooze limit, and a maximum ring time.
 - **Timer:** type a time on the keypad; runs with the app closed and counts down in the status

@@ -41,11 +41,18 @@ object Store {
     private fun prefs(c: Context): SharedPreferences =
         c.getSharedPreferences("chronoa", Context.MODE_PRIVATE)
 
-    fun alarms(c: Context): List<Alarm> =
-        prefs(c).getString("alarms", "").orEmpty()
-            .split(';')
-            .mapNotNull(::parse)
-            .sortedBy { it.hour * 60 + it.minute }
+    /**
+     * The alarms in the user's own order: new ones go at the bottom, and the list can be dragged
+     * into any order. Older versions kept them sorted by time, so that's the order they start in.
+     */
+    fun alarms(c: Context): List<Alarm> {
+        val list = prefs(c).getString("alarms", "").orEmpty().split(';').mapNotNull(::parse)
+        if (prefs(c).getBoolean("alarms_ordered", false)) return list
+        val sorted = list.sortedBy { it.hour * 60 + it.minute }
+        saveAlarms(c, sorted)
+        prefs(c).edit().putBoolean("alarms_ordered", true).apply()
+        return sorted
+    }
 
     // Each alarm is "id,hour,minute,on,days,skip,deleteAfter,rung,label,tone,forever" with label
     // and tone URL-encoded. Older versions stored the same without forever, or without the tone, or
@@ -82,7 +89,15 @@ object Store {
         prefs(c).edit().putString("alarms", s).apply()
     }
 
-    fun putAlarm(c: Context, a: Alarm) = saveAlarms(c, alarms(c).filter { it.id != a.id } + a)
+    /** Saves [a] in its place in the list, or at the bottom if it's new. */
+    fun putAlarm(c: Context, a: Alarm) {
+        val list = alarms(c)
+        saveAlarms(c, if (list.any { it.id == a.id }) list.map { if (it.id == a.id) a else it } else list + a)
+    }
+
+    /** Puts the alarms in the order of [ids]. */
+    fun orderAlarms(c: Context, ids: List<Int>) =
+        saveAlarms(c, alarms(c).sortedBy { ids.indexOf(it.id).let { i -> if (i < 0) Int.MAX_VALUE else i } })
 
     fun removeAlarm(c: Context, id: Int) = saveAlarms(c, alarms(c).filter { it.id != id })
 

@@ -12,7 +12,7 @@ data class Theme(val name: String, val core: Int, val glow: Int) {
         val ALL = listOf(
             Theme("Snow", Color.rgb(255, 255, 255), Color.rgb(200, 210, 222)),
             Theme("Neon blue", Color.rgb(107, 240, 255), Color.rgb(0, 229, 255)),
-            Theme("Ice blue", Color.rgb(90, 170, 255), Color.rgb(0, 120, 255)),
+            Theme("Ice blue", Color.rgb(40, 132, 255), Color.rgb(30, 120, 255)),
             Theme("Royal", Color.rgb(190, 95, 255), Color.rgb(150, 0, 255)),
             Theme("Crimson", Color.rgb(255, 45, 40), Color.rgb(205, 0, 0)),
             Theme("Nixie", Color.rgb(255, 122, 40), Color.rgb(255, 80, 0)),

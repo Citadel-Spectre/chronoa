@@ -70,9 +70,9 @@
             android:format24Hour="HH:mm"
             android:gravity="center"
             android:maxLines="1"
-            android:shadowColor="#FF0078FF"
+            android:shadowColor="#FF1E78FF"
             android:shadowRadius="14"
-            android:textColor="#FF5AAAFF"
+            android:textColor="#FF2884FF"
             android:visibility="gone"
             android:textSize="30sp" />
         <TextClock
@@ -303,9 +303,9 @@
             android:format24Hour="HH:mm"
             android:gravity="center"
             android:maxLines="1"
-            android:shadowColor="#FF0078FF"
+            android:shadowColor="#FF1E78FF"
             android:shadowRadius="10"
-            android:textColor="#FF5AAAFF"
+            android:textColor="#FF2884FF"
             android:visibility="gone"
             android:textSize="30sp" />
 
@@ -317,7 +317,7 @@
             android:layout_marginTop="10dp"
             android:layout_marginEnd="8dp"
             android:layout_marginBottom="10dp"
-            android:background="#FF0078FF"
+            android:background="#FF1E78FF"
             android:visibility="gone" />
 
         <LinearLayout
@@ -338,9 +338,9 @@
                 android:alpha="0.8"
                 android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
-                android:shadowColor="#FF0078FF"
+                android:shadowColor="#FF1E78FF"
                 android:shadowRadius="4"
-                android:textColor="#FF5AAAFF"
+                android:textColor="#FF2884FF"
                 android:textSize="11sp" />
 
             <Chronometer
@@ -352,9 +352,9 @@
                 android:fontFamily="sans-serif-medium"
                 android:gravity="center"
                 android:maxLines="1"
-                android:shadowColor="#FF0078FF"
+                android:shadowColor="#FF1E78FF"
                 android:shadowRadius="10"
-                android:textColor="#FF5AAAFF"
+                android:textColor="#FF2884FF"
                 android:textSize="30sp" />
         </LinearLayout>
         <TextClock

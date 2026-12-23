@@ -25,6 +25,9 @@ object Glow {
         d.window?.decorView?.let { apply(it) }
     }
 
+    /** The one look for anything inactive: the color itself, faded. Never a separate grey. */
+    fun muted(color: Int) = (color and 0x00FFFFFF) or 0x55000000
+
     fun style(t: TextView) {
         val c = t.context
         if (Build.VERSION.SDK_INT >= 26) {
@@ -32,7 +35,7 @@ object Glow {
             t.typeface = font
         }
         val core = Theme.core(c)
-        val dim = (core and 0x00FFFFFF) or 0x55000000
+        val dim = muted(core)
         t.setTextColor(ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()), intArrayOf(dim, core)))
         val dp = c.resources.displayMetrics.density
         // Capped, since a glow wider than the view gets cut off in a hard box.

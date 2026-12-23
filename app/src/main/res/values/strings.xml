@@ -16,10 +16,13 @@
     <!-- Monday to Sunday. -->
     <string name="day_letters">MTWTFSS</string>
     <string name="alarm_on">On</string>
+    <string name="lead_row">Alarm countdown starts: %1$d min before</string>
+    <string name="lead_title">Alarm countdown starts (minutes before)</string>
     <string name="language">Language</string>
     <string name="language_row">Language: %1$s</string>
     <string name="language_phone">Phone language</string>
-    <string-array name="theme_names">
+    <!-- Kept in English whatever the language. -->
+    <string-array name="theme_names" translatable="false">
         <item>Snow</item>
         <item>Neon blue</item>
         <item>Ice blue</item>
@@ -73,6 +76,8 @@
     <string name="widget">Widget</string>
     <string name="widget_clock_show">Clock</string>
     <string name="widget_clock_show_hint">With nothing to show, the widget shows the Chronoa logo</string>
+    <string name="alarm_list_hint">Tap an alarm to change it. Press and hold one to pick it up, then drag it to a new place in the list. Hold it and let go without moving to delete it.</string>
+    <string name="alarm_edit_hint">Type the time left to right; tap the letters to pick days.\n▶✕ Rings once on each chosen day (or just once), then deletes itself.\n∞ Rings every week on the chosen days, or every day if none.\nNeither: like ▶✕, but turns itself off instead of deleting.</string>
     <string name="show_explanations">Show explanations</string>
     <string name="widget_opacity">Opacity: %1$d%%</string>
     <string name="max_ring_row">Stop ringing after: %1$d min</string>
@@ -90,9 +95,6 @@
     <string name="gentle_wake_hint">Alarms start quiet and get louder over 30 seconds</string>
     <string name="hold_dismiss">Hold to dismiss</string>
     <string name="hold_dismiss_hint">Dismiss needs a one-second press, so a stray tap can\'t stop the alarm</string>
-    <string name="alarm_lead">Alarm countdown starts</string>
-    <string name="lead_5">5 min before</string>
-    <string name="lead_10">10 min before</string>
     <string name="status_countdown_hint">Timers while they run, alarms shortly before they ring</string>
     <string name="widget_countdown_hint">When off, the widget shows just the time</string>
     <string name="timer_ends_at">Ends at %1$s</string>

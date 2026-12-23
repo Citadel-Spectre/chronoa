@@ -43,13 +43,8 @@ class SettingsActivity : Activity() {
         toggle(R.id.gentle, Store.gentleWake(this)) { Store.setGentleWake(this, it) }
         toggle(R.id.hold_dismiss, Store.holdToDismiss(this)) { Store.setHoldToDismiss(this, it) }
 
-        findViewById<RadioGroup>(R.id.alarm_lead).apply {
-            check(if (Store.alarmLeadMinutes(this@SettingsActivity) == 5) R.id.lead_5 else R.id.lead_10)
-            setOnCheckedChangeListener { _, id ->
-                Store.setAlarmLeadMinutes(this@SettingsActivity, if (id == R.id.lead_5) 5 else 10)
-                Upcoming.refresh(this@SettingsActivity)
-            }
-        }
+        findViewById<TextView>(R.id.lead_row).setOnClickListener { pickLead() }
+        updateLeadRow()
         findViewById<Switch>(R.id.status_countdown).apply {
             isChecked = Store.statusCountdown(this@SettingsActivity)
             setOnCheckedChangeListener { _, on ->
@@ -70,8 +65,6 @@ class SettingsActivity : Activity() {
         listOf(R.id.vibrate, R.id.gentle, R.id.hold_dismiss, R.id.wake_check).forEach { Controls.switch(findViewById(it)) }
         Controls.switch(findViewById(R.id.status_countdown))
         Controls.switch(findViewById(R.id.widget_countdown))
-        Controls.check(findViewById(R.id.lead_5), round = true)
-        Controls.check(findViewById(R.id.lead_10), round = true)
         Glow.apply(findViewById<View>(android.R.id.content))
 
         // A new app color redraws the whole screen in it, on the Settings tab.
@@ -250,6 +243,33 @@ class SettingsActivity : Activity() {
     companion object {
         private const val REQ_TONE = 1
         private const val EXTRA_THEME_TAB = "theme_tab"
+    }
+
+    private fun updateLeadRow() {
+        findViewById<TextView>(R.id.lead_row).text = getString(R.string.lead_row, Store.alarmLeadMinutes(this))
+    }
+
+    /** How long before an alarm its countdown shows, 5 to 60 minutes. */
+    private fun pickLead() {
+        val steps = (5..60 step 5).toList()
+        val dial = NumberPicker(this).apply {
+            minValue = 0
+            maxValue = steps.size - 1
+            displayedValues = steps.map { it.toString() }.toTypedArray()
+            wrapSelectorWheel = false
+            value = steps.indexOf(Store.alarmLeadMinutes(this@SettingsActivity)).coerceAtLeast(0)
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.lead_title)
+            .setView(dial)
+            .setPositiveButton(R.string.ok) { _, _ ->
+                Store.setAlarmLeadMinutes(this, steps[dial.value])
+                updateLeadRow()
+                Upcoming.refresh(this)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+            .also { Glow.apply(it) }
     }
 
     private fun updateSnoozeRow() {

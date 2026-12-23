@@ -9,7 +9,7 @@
         android:layout_width="match_parent"
         android:layout_height="56dp"
         android:orientation="horizontal">
-        <!-- Just the cog up here; the tabs are along the bottom. -->
+        <!-- The cog, and on the alarm tab the (i) button; the tabs are along the bottom. -->
 
         <ImageButton
             android:id="@+id/settings"
@@ -18,6 +18,23 @@
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/settings"
             android:src="@drawable/ic_settings" />
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <!-- Shows or hides the explanations, like the one in settings and in the same spot: the
+             top padding drops the icon to the height it has there. -->
+        <ImageButton
+            android:id="@+id/info"
+            android:layout_width="56dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="12dp"
+            android:paddingTop="18dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/show_explanations"
+            android:src="@drawable/ic_info" />
     </LinearLayout>
 
     <TextView
@@ -67,6 +84,14 @@
             android:padding="32dp"
             android:text="@string/no_alarms"
             android:visibility="gone" />
+
+        <TextView
+            style="@style/SettingHint"
+            android:paddingTop="8dp"
+            android:paddingEnd="24dp"
+            android:tag="hint"
+            android:visibility="gone"
+            android:text="@string/alarm_list_hint" />
 
         <Button
             android:id="@+id/add_alarm"

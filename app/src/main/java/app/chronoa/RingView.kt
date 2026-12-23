@@ -20,11 +20,10 @@ import android.view.MotionEvent
 import android.view.View
 
 /**
- * The ring screen, drawn by hand so it looks like hardware: two domed buttons (green Dismiss on
- * top, red Snooze below) on a dark bezel, split by a raised black bar whose hexagonal bezel holds
- * a recessed glass window with the glowing time. Timers have no snooze: they get a smaller
- * button bar along the bottom with the clock sitting just above it, and the space above is left
- * for the keypad.
+ * The ring screen, in the app's neon-outline look: the alarm's name at the top, the time under
+ * it, then two big outlined buttons, green Dismiss above purple Snooze. No frames.
+ * Timers have no snooze: they get a smaller button along the bottom with the time just above
+ * it, and the space above is left for the keypad.
  */
 class RingView(
     context: Context,
@@ -44,7 +43,7 @@ class RingView(
             invalidate()
         }
 
-    /** An alarm's label: shown in the clock window instead of the time when there is one. */
+    /** An alarm's label: shown at the very top, above the time. */
     var centerLabel = ""
         set(value) {
             field = value
@@ -89,18 +88,15 @@ class RingView(
         }
 
     private val dp = resources.displayMetrics.density
-    private val green = context.getColor(R.color.dismiss)
-    private val red = context.getColor(R.color.snooze)
+    private val green = Color.rgb(70, 255, 120)
+    private val greenGlow = Color.rgb(0, 220, 60)
+    private val purple = Color.rgb(200, 110, 255)
+    private val purpleGlow = Color.rgb(150, 0, 255)
     private val glow = Theme.glow(context)
     private val glowCore = Theme.core(context)
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-    private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = Typeface.create("sans-serif", Typeface.BOLD)
-        textAlign = Paint.Align.CENTER
-        letterSpacing = 0.08f
-    }
     private val words = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = if (Build.VERSION.SDK_INT >= 26) {
             resources.getFont(R.font.inter_ui)
@@ -121,16 +117,20 @@ class RingView(
 
     private val topButton = RectF()
     private val bottomButton = RectF()
-    private val bar = Path()
-    private val window = Path()
-    // Softens the corners where the bar meets the hexagon.
-    private val joins = CornerPathEffect(8 * resources.displayMetrics.density)
     private val windowBounds = RectF()
+    private val titleBounds = RectF()
 
     private var digitSize = 0f
 
     /** Which button is held down: 0 none, 1 top, 2 bottom. */
     private var pressed = 0
+        set(value) {
+            field = value
+            topBurst.press(value == 1)
+            bottomBurst.press(value == 2)
+        }
+    private val topBurst = Burst { postInvalidateOnAnimation() }
+    private val bottomBurst = Burst { postInvalidateOnAnimation() }
 
     init {
         // Shadow layers on shapes need software drawing before Android 9.
@@ -138,266 +138,145 @@ class RingView(
         contentDescription = context.getString(R.string.dismiss)
     }
 
+    /**
+     * How far down the status bar and the front camera reach. The ring screen hides the status
+     * bar, so the window reports no inset; the status bar's height still covers a punch-hole
+     * camera, and a reported cutout is used when it's deeper.
+     */
+    private val topInset: Float
+        get() {
+            val id = resources.getIdentifier("status_bar_height", "dimen", "android")
+            var inset = if (id != 0) resources.getDimensionPixelSize(id) else (24 * dp).toInt()
+            if (Build.VERSION.SDK_INT >= 28) rootWindowInsets?.displayCutout?.let { inset = maxOf(inset, it.safeInsetTop) }
+            return inset.toFloat()
+        }
+
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        val bezel = 12 * dp
-        val mid = h / 2f
-        val barH = 26 * dp
-        // Hexagon: 62% of the narrow side wide, a bit under half as tall, with pointed ends.
-        var hexW = minOf(w, h) * 0.62f
-        var hexY = mid
+        val edge = 16 * dp
         if (hasSnooze) {
-            topButton.set(bezel, bezel, w - bezel, mid - barH / 2 - bezel / 2)
-            bottomButton.set(bezel, mid + barH / 2 + bezel / 2, w - bezel, h - bezel)
-            label.textSize = minOf(w * 0.12f, 56 * dp)
+            // From the top: the alarm's name, the time, then Dismiss and Snooze, the same size.
+            // Start below the status bar and any camera cutout, so the title isn't hidden.
+            val top = topInset + edge
+            val titleH = h * 0.08f
+            val timeH = h * 0.16f
+            titleBounds.set(edge, top, w - edge, top + titleH)
+            windowBounds.set(edge, titleBounds.bottom, w - edge, titleBounds.bottom + timeH)
+            digitSize = minOf(timeH * 0.75f, w * 0.26f)
+            val gap = edge
+            val buttonH = (h - edge - windowBounds.bottom - gap - edge) / 2
+            topButton.set(edge, windowBounds.bottom + edge, w - edge, windowBounds.bottom + edge + buttonH)
+            bottomButton.set(edge, topButton.bottom + gap, w - edge, topButton.bottom + gap + buttonH)
+            words.textSize = minOf(w * 0.12f, 56 * dp)
         } else {
-            // Timer: a button bar along the bottom, the clock right above it.
+            // Timer: a button along the bottom, the time right above it.
             val buttonH = minOf(h * 0.4f, 96 * dp)
-            topButton.set(bezel, h - bezel - buttonH, w - bezel, h - bezel)
+            topButton.set(edge, h - edge - buttonH, w - edge, h - edge)
             bottomButton.setEmpty()
-            // The clock spans most of the width here.
-            hexW = minOf(w * 0.92f, (topButton.top - 3 * bezel) / 0.42f)
-            hexY = topButton.top - 1.5f * bezel - hexW * 0.42f / 2
-            label.textSize = minOf(w * 0.09f, buttonH * 0.38f)
+            val clockH = minOf(w * 0.92f, (topButton.top - 3 * edge) / 0.42f) * 0.42f
+            digitSize = clockH * 0.52f
+            windowBounds.set(edge, topButton.top - edge - clockH, w - edge, topButton.top - edge)
+            titleBounds.setEmpty()
+            words.textSize = minOf(w * 0.09f, buttonH * 0.38f)
         }
-        val hexH = hexW * 0.42f
-        bar.reset()
-        bar.addPath(hexagon(w / 2f, hexY, hexW, hexH))
-        if (hasSnooze) {
-            val strip = Path()
-            strip.addRect(0f, mid - barH / 2, w.toFloat(), mid + barH / 2, Path.Direction.CW)
-            bar.op(strip, Path.Op.UNION)
-        }
-        window.reset()
-        window.addPath(hexagon(w / 2f, hexY, hexW - 20 * dp, hexH - 20 * dp))
-        window.computeBounds(windowBounds, true)
-
-        digitSize = hexH * 0.52f
-    }
-
-    /** An elongated hexagon with softly rounded corners, so it still reads as a hexagon. */
-    private fun hexagon(cx: Float, cy: Float, w: Float, h: Float): Path {
-        val point = h * 0.5f / 1.2f // how far in the pointed ends reach
-        val corners = listOf(
-            PointF(cx - w / 2, cy),
-            PointF(cx - w / 2 + point, cy - h / 2),
-            PointF(cx + w / 2 - point, cy - h / 2),
-            PointF(cx + w / 2, cy),
-            PointF(cx + w / 2 - point, cy + h / 2),
-            PointF(cx - w / 2 + point, cy + h / 2),
-        )
-        return rounded(corners, h * 0.16f)
-    }
-
-    /** A closed polygon whose corners are rounded off by up to [radius] along each edge. */
-    private fun rounded(pts: List<PointF>, radius: Float) = Path().apply {
-        fun toward(from: PointF, to: PointF): PointF {
-            val dx = to.x - from.x
-            val dy = to.y - from.y
-            val len = Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
-            val d = minOf(radius, len / 2) / len
-            return PointF(from.x + dx * d, from.y + dy * d)
-        }
-        pts.forEachIndexed { i, p ->
-            val before = toward(p, pts[(i + pts.size - 1) % pts.size])
-            val after = toward(p, pts[(i + 1) % pts.size])
-            if (i == 0) moveTo(before.x, before.y) else lineTo(before.x, before.y)
-            quadTo(p.x, p.y, after.x, after.y)
-        }
-        close()
     }
 
     override fun onDraw(canvas: Canvas) {
         canvas.drawColor(Color.rgb(8, 8, 9))
         val topText = if (hasSnooze) context.getString(R.string.dismiss) else timerLabel
-        drawButton(canvas, topButton, green, topText, pressed == 1)
+        drawButton(canvas, topButton, green, greenGlow, topText, pressed == 1, true)
         if (hasSnooze) {
             if (snoozeEnabled) {
-                drawButton(canvas, bottomButton, red, context.getString(R.string.snooze), pressed == 2)
+                drawButton(canvas, bottomButton, purple, purpleGlow, context.getString(R.string.snooze), pressed == 2, true)
             } else {
-                drawButton(canvas, bottomButton, Dome.shade(red, 0.35f), context.getString(R.string.no_snooze), true)
+                drawButton(canvas, bottomButton, purple, purpleGlow, context.getString(R.string.no_snooze), false, false)
             }
         }
-        drawBar(canvas)
         drawClock(canvas)
     }
 
-    private fun drawButton(canvas: Canvas, r: RectF, base: Int, text: String, down: Boolean) {
-        val colour = Dome.draw(canvas, r, base, down, dp)
-
-        // Label stamped into the plastic.
-        // Long words shrink to fit the button.
-        val normal = label.textSize
-        val wide = label.measureText(text.uppercase())
-        if (wide > r.width() * 0.85f) label.textSize = normal * r.width() * 0.85f / wide
-        val y = r.centerY() - (label.descent() + label.ascent()) / 2 + if (down) 2 * dp else 0f
-        drawStamped(canvas, text, r.centerX(), y, colour)
-        label.textSize = normal
-
-        // Hold to dismiss: say so under the label, and fill the button with light while held.
-        if (holdToDismiss && hasSnooze && r === topButton) {
-            val size = label.textSize
-            label.textSize = size * 0.4f
-            drawStamped(canvas, context.getString(R.string.hold), r.centerX(), y + size * 0.75f, colour)
-            label.textSize = size
-            if (holdStart != 0L) {
-                val f = ((SystemClock.uptimeMillis() - holdStart).toFloat() / HOLD_MS).coerceIn(0f, 1f)
-                canvas.save()
-                canvas.clipRect(r.left, r.bottom - r.height() * f, r.right, r.bottom)
-                fill.color = Color.argb(70, 255, 255, 255)
-                val radius = minOf(44 * dp, r.height() * 0.35f)
-                canvas.drawRoundRect(r, radius, radius, fill)
-                canvas.restore()
-            }
+    /** A big neon-outlined button with its word glowing inside; a press fills it with faint light. */
+    private fun drawButton(canvas: Canvas, r: RectF, core: Int, glowColour: Int, text: String, down: Boolean, lit: Boolean) {
+        val radius = minOf(32 * dp, r.height() * 0.2f)
+        val box = RectF(r).apply { inset(4 * dp, 4 * dp) }
+        fun faint(alpha: Int) = Color.argb(alpha, Color.red(glowColour), Color.green(glowColour), Color.blue(glowColour))
+        if (lit) {
+            val shape = Path().apply { addRoundRect(box, radius, radius, Path.Direction.CW) }
+            (if (r === topButton) topBurst else bottomBurst).draw(canvas, shape, box, glowColour, core, fill)
         }
-    }
+        // Hold to dismiss: light fills the button from the bottom while it's held.
+        if (holdToDismiss && hasSnooze && r === topButton && holdStart != 0L) {
+            val f = ((SystemClock.uptimeMillis() - holdStart).toFloat() / HOLD_MS).coerceIn(0f, 1f)
+            canvas.save()
+            canvas.clipRect(box.left, box.bottom - box.height() * f, box.right, box.bottom)
+            fill.color = faint(110)
+            canvas.drawRoundRect(box, radius, radius, fill)
+            canvas.restore()
+        }
+        val ink = if (lit) core else Glow.muted(core)
+        stroke.strokeWidth = 3 * dp
+        stroke.color = ink
+        if (lit) stroke.setShadowLayer(8 * dp, 0f, 0f, glowColour)
+        canvas.drawRoundRect(box, radius, radius, stroke)
+        stroke.clearShadowLayer()
 
-    /**
-     * Lettering stamped into the plastic and filled with black ink, like an old elevator button:
-     * the lower lip of each cut catches the light, the upper lip falls into shadow, and inside
-     * the ink sits a little deeper under its top edge.
-     */
-    private fun drawStamped(canvas: Canvas, text: String, x: Float, y: Float, plastic: Int) {
-        val letters = Path()
+        // The word, shrunk to fit if it's long.
         val caps = text.uppercase()
-        label.getTextPath(caps, 0, caps.length, x, y, letters)
-        val lip = 1.6f * dp
-
-        // Lower lip: light catching the bottom wall of the cut.
-        fill.color = Color.argb(150, 255, 255, 255)
-        fill.maskFilter = BlurMaskFilter(0.8f * dp, BlurMaskFilter.Blur.NORMAL)
-        canvas.save()
-        canvas.translate(0f, lip)
-        canvas.drawPath(letters, fill)
-        canvas.restore()
-        // Upper lip: the top wall of the cut, in the plastic's own shadow.
-        fill.color = shade(plastic, 0.3f)
-        canvas.save()
-        canvas.translate(0f, -lip * 0.7f)
-        canvas.drawPath(letters, fill)
-        canvas.restore()
-        fill.maskFilter = null
-
-        // Ink filling the cut, with a faint sheen towards the bottom.
-        val b = RectF().also { letters.computeBounds(it, true) }
-        fill.shader = LinearGradient(
-            0f, b.top, 0f, b.bottom,
-            Color.rgb(14, 14, 15), Color.rgb(44, 44, 48),
-            Shader.TileMode.CLAMP,
-        )
-        canvas.drawPath(letters, fill)
-        fill.shader = null
-
-        // Depth: a soft shadow cast by the top edge of the cut onto the ink.
-        val outside = Path().apply {
-            addRect(b.left - 20 * dp, b.top - 20 * dp, b.right + 20 * dp, b.bottom + 20 * dp, Path.Direction.CW)
-            op(letters, Path.Op.DIFFERENCE)
+        val normal = words.textSize
+        words.letterSpacing = 0.08f
+        val wide = words.measureText(caps)
+        if (wide > box.width() * 0.85f) words.textSize = normal * box.width() * 0.85f / wide
+        val y = box.centerY() - (words.descent() + words.ascent()) / 2
+        glowText(canvas, caps, box.centerX(), y, words, ink, glowColour, lit)
+        if (holdToDismiss && hasSnooze && r === topButton) {
+            val size = words.textSize
+            words.textSize = size * 0.4f
+            glowText(canvas, context.getString(R.string.hold).uppercase(), box.centerX(), y + size * 0.75f, words, ink, glowColour, lit)
         }
-        canvas.save()
-        canvas.clipPath(letters)
-        canvas.translate(0f, lip)
-        fill.color = Color.argb(200, 0, 0, 0)
-        fill.maskFilter = BlurMaskFilter(lip, BlurMaskFilter.Blur.NORMAL)
-        canvas.drawPath(outside, fill)
-        fill.maskFilter = null
-        canvas.restore()
-
-        // A hairline where the ink meets the edge of the cut.
-        stroke.strokeWidth = 0.8f * dp
-        stroke.color = Color.argb(140, Color.red(shade(plastic, 0.25f)), Color.green(shade(plastic, 0.25f)), Color.blue(shade(plastic, 0.25f)))
-        canvas.drawPath(letters, stroke)
+        words.textSize = normal
+        words.letterSpacing = 0f
     }
 
-    private fun drawBar(canvas: Canvas) {
-        val b = RectF().also { bar.computeBounds(it, true) }
-        // Drop shadow onto both buttons.
-        fill.color = Color.BLACK
-        fill.setShadowLayer(14 * dp, 0f, 5 * dp, Color.argb(200, 0, 0, 0))
-        fill.pathEffect = joins
-        stroke.pathEffect = joins
-        canvas.drawPath(bar, fill)
-        fill.clearShadowLayer()
-
-        // Raised black plastic: dark grey on top fading to black.
-        fill.shader = LinearGradient(
-            0f, b.top, 0f, b.bottom,
-            intArrayOf(Color.rgb(58, 60, 64), Color.rgb(22, 23, 25), Color.rgb(4, 4, 5)),
-            floatArrayOf(0f, 0.45f, 1f),
-            Shader.TileMode.CLAMP,
-        )
-        canvas.drawPath(bar, fill)
-        fill.shader = null
-
-        // Thin light rim on the top edges.
-        stroke.strokeWidth = 1.5f * dp
-        stroke.shader = LinearGradient(
-            0f, b.top, 0f, b.centerY(),
-            Color.argb(150, 255, 255, 255), Color.TRANSPARENT,
-            Shader.TileMode.CLAMP,
-        )
-        canvas.drawPath(bar, stroke)
-        stroke.shader = null
-        fill.pathEffect = null
-        stroke.pathEffect = null
+    private fun glowText(canvas: Canvas, text: String, x: Float, y: Float, p: Paint, core: Int, glowColour: Int, lit: Boolean) {
+        p.color = core
+        if (lit) {
+            p.setShadowLayer(p.textSize * 0.3f, 0f, 0f, glowColour)
+            canvas.drawText(text, x, y, p)
+            p.setShadowLayer(p.textSize * 0.1f, 0f, 0f, glowColour)
+            canvas.drawText(text, x, y, p)
+            p.clearShadowLayer()
+        }
+        canvas.drawText(text, x, y, p)
     }
 
     private fun drawClock(canvas: Canvas) {
-        val w = windowBounds
-        // Recessed glass window: near black, a touch lighter at the bottom where light reaches in.
-        fill.shader = LinearGradient(
-            0f, w.top, 0f, w.bottom,
-            Color.rgb(0, 0, 0), Color.rgb(14, 18, 24),
-            Shader.TileMode.CLAMP,
-        )
-        canvas.drawPath(window, fill)
-        fill.shader = null
+        if (centerLabel.isNotEmpty() && !titleBounds.isEmpty) {
+            drawGlowing(canvas, centerLabel, titleBounds, words, titleBounds.height() * 0.6f)
+        }
+        drawGlowing(canvas, time, windowBounds, digits, digitSize)
+    }
 
-        // Inner shadow along the top lip, highlight along the bottom lip.
-        stroke.strokeWidth = 2 * dp
-        stroke.shader = LinearGradient(
-            0f, w.top, 0f, w.bottom,
-            Color.argb(255, 0, 0, 0), Color.argb(90, 255, 255, 255),
-            Shader.TileMode.CLAMP,
-        )
-        canvas.drawPath(window, stroke)
-        stroke.shader = null
-
-        // Glowing digits: a wide soft glow, a tighter one, then the bright core.
-        // Shrink long readings like +1:05:03 so they stay inside the window's flat part.
-        // An alarm's label takes the time's place, in letters, sized to fit.
-        val text = centerLabel.ifEmpty { time }
-        val p = if (centerLabel.isEmpty()) digits else words
-        p.textSize = if (centerLabel.isEmpty()) digitSize else digitSize * 0.8f
-        val room = w.width() - w.height() * 0.9f
+    /** [text] glowing in the theme color, centred in [r], shrunk to fit if it's long. */
+    private fun drawGlowing(canvas: Canvas, text: String, r: RectF, p: Paint, size: Float) {
+        val saved = p.textSize
+        p.textSize = size
+        val room = r.width() * 0.9f
         val wide = p.measureText(text)
         if (wide > room) p.textSize *= room / wide
-        val y = w.centerY() - (p.descent() + p.ascent()) / 2
+        val y = r.centerY() - (p.descent() + p.ascent()) / 2
         p.color = glowCore
         p.setShadowLayer(p.textSize * 0.45f, 0f, 0f, glow)
-        canvas.drawText(text, w.centerX(), y, p)
+        canvas.drawText(text, r.centerX(), y, p)
         p.setShadowLayer(p.textSize * 0.15f, 0f, 0f, glow)
-        canvas.drawText(text, w.centerX(), y, p)
+        canvas.drawText(text, r.centerX(), y, p)
         p.clearShadowLayer()
-        canvas.drawText(text, w.centerX(), y, p)
-
-        // Glass: a faint sheen across the upper half.
-        canvas.save()
-        canvas.clipPath(window)
-        fill.shader = LinearGradient(
-            0f, w.top, 0f, w.centerY(),
-            Color.argb(40, 255, 255, 255), Color.TRANSPARENT,
-            Shader.TileMode.CLAMP,
-        )
-        canvas.drawRect(w.left, w.top, w.right, w.centerY(), fill)
-        fill.shader = null
-        canvas.restore()
+        canvas.drawText(text, r.centerX(), y, p)
+        p.textSize = saved
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         val hit = when {
             topButton.contains(e.x, e.y) -> 1
             bottomButton.contains(e.x, e.y) -> 2
-            // The bar between them belongs to whichever half it's on.
-            hasSnooze -> if (e.y < height / 2f) 1 else 2
             else -> 0
         }
         val holding = holdToDismiss && hasSnooze
@@ -459,10 +338,4 @@ class RingView(
     companion object {
         private const val HOLD_MS = 1000L
     }
-
-    private fun shade(c: Int, f: Float) = Color.rgb(
-        (Color.red(c) * f).toInt().coerceIn(0, 255),
-        (Color.green(c) * f).toInt().coerceIn(0, 255),
-        (Color.blue(c) * f).toInt().coerceIn(0, 255),
-    )
 }

@@ -59,6 +59,7 @@ class ThemePane(private val c: Context, private val onAppThemeChanged: () -> Uni
             progress = (Store.widgetOpacity(c) + 5) / 10
             progressTintList = android.content.res.ColorStateList.valueOf(Theme.glow(c))
             thumbTintList = android.content.res.ColorStateList.valueOf(Theme.core(c))
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Glow.muted(Theme.core(c)))
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(s: SeekBar, step: Int, fromUser: Boolean) {
                     val v = step * 10

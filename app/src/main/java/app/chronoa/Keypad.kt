@@ -6,8 +6,9 @@ import android.widget.LinearLayout
 import java.util.Locale
 
 /**
- * Phone-style number pad: 1-9, then 00, 0 and backspace. Digits fill from the right, so
- * typing 7 3 0 gives 07:30. Long-press backspace to clear.
+ * Phone-style number pad: 1-9, then 00, 0 and backspace. It only collects the digits; the timer
+ * reads them from the right (7 3 0 is 00:07:30), the alarm entry from the left (0 7 3 0 is
+ * 07:30). Long-press backspace to clear.
  */
 class Keypad(
     context: Context,
@@ -34,9 +35,11 @@ class Keypad(
         for (row in rows) {
             val line = LinearLayout(context)
             for (key in row) {
-                val b = Button(context, null, android.R.attr.borderlessButtonStyle)
+                val b = Button(context)
+                Controls.key(b)
                 b.text = key
                 b.textSize = 28f
+                b.isAllCaps = false
                 Glow.style(b)
                 b.setOnClickListener { press(key) }
                 if (key == BACKSPACE) b.setOnLongClickListener { digits = ""; true }
